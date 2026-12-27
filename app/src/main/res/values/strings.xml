@@ -5,6 +5,7 @@
     <string name="nav_overview">Overview</string>
     <string name="nav_properties">Properties</string>
     <string name="nav_rent_roll">Rent Roll</string>
+    <string name="nav_analytics">Analytics</string>
     <string name="nav_alerts">Alerts</string>
 
     <!-- Overview Screen -->
@@ -22,6 +23,36 @@
     <string name="overview_add_first_property">Add First Property</string>
     <string name="overview_all_clear_title">All accounts in order</string>
     <string name="overview_all_clear_body">No overdue rent balances or leases expiring in the next 60 days.</string>
+    <string name="overview_analytics_title">Financial Analytics</string>
+    <string name="overview_analytics_sub_fmt">%1$dM trends • %2$d%% collected • %3$d%% occupied</string>
+
+    <!-- Financial Analytics Dashboard -->
+    <string name="analytics_title">Analytics</string>
+    <string name="analytics_subtitle">Monthly rent trends &amp; occupancy</string>
+    <string name="analytics_range_6m">6 Months</string>
+    <string name="analytics_range_12m">12 Months</string>
+    <string name="analytics_all_properties">All Properties</string>
+    <string name="analytics_empty_title">Financial insights appear here</string>
+    <string name="analytics_empty_body">Add properties, units, and tenant leases to track monthly rent collection trends and occupancy rates.</string>
+    <string name="analytics_kpi_collected_fmt">Collected (%1$dM)</string>
+    <string name="analytics_kpi_expected_sub_fmt">Expected %1$s</string>
+    <string name="analytics_kpi_collection_rate">Collection Rate</string>
+    <string name="analytics_kpi_occupancy">Occupancy Rate</string>
+    <string name="analytics_kpi_outstanding">Outstanding</string>
+    <string name="analytics_kpi_outstanding_sub">Uncollected in range</string>
+    <string name="analytics_kpi_fully_collected">Fully collected</string>
+    <string name="analytics_collection_trend_title">Monthly Rent Collection</string>
+    <string name="analytics_range_window_fmt">Last %1$d months ending %2$s</string>
+    <string name="analytics_occupancy_trend_title">Occupancy Rate Trend</string>
+    <string name="analytics_avg_occupancy_fmt">%1$d%% average occupancy over %2$d months</string>
+    <string name="analytics_legend_collected">Collected</string>
+    <string name="analytics_legend_expected">Expected</string>
+    <string name="analytics_legend_occupancy">Occupancy %</string>
+    <string name="analytics_tap_bar_hint">Tap a month</string>
+    <string name="analytics_property_performance_title">Property Performance</string>
+    <string name="analytics_property_performance_sub_fmt">Occupancy &amp; collection over %1$d months</string>
+    <string name="analytics_payment_mix_title">Payment Methods</string>
+    <string name="analytics_payment_mix_subtitle_fmt">%1$s collected over %2$d months</string>
 
     <!-- Authentication & Cloud Account -->
     <string name="auth_welcome_title">Sign in to sync your rental ledger</string>
@@ -193,4 +224,6 @@
     <string name="cd_empty_ledger">Illustration of an emerald rent ledger notebook and brass house key</string>
     <string name="cd_clear_search">Clear search</string>
     <string name="cd_pick_date">Choose date</string>
+    <string name="cd_rent_collection_chart">Monthly rent collection bar chart. Selected %1$s: %2$s collected out of %3$s expected.</string>
+    <string name="cd_occupancy_chart">Monthly occupancy rate chart. Selected %1$s: %2$d percent occupied, %3$d of %4$d units.</string>
 </resources>

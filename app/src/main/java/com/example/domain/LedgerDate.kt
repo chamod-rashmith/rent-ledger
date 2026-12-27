@@ -124,9 +124,18 @@ data class YearMonthKey(
     fun previous(): YearMonthKey =
         if (month == 1) YearMonthKey(year - 1, 12) else YearMonthKey(year, month - 1)
 
+    fun minusMonths(count: Int): YearMonthKey {
+        val total = (year * 12 + (month - 1)) - count
+        val newYear = Math.floorDiv(total, 12)
+        val newMonth = Math.floorMod(total, 12) + 1
+        return YearMonthKey(newYear, newMonth)
+    }
+
     fun formatFull(): String = "${LedgerDate.monthFullName(month)} $year"
 
     fun formatShort(): String = "${LedgerDate.monthShortName(month)} $year"
+
+    fun monthShortLabel(): String = LedgerDate.monthShortName(month)
 
     fun firstDay(): LedgerDate = LedgerDate(year, month, 1)
 

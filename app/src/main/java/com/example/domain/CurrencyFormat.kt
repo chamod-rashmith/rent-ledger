@@ -37,4 +37,34 @@ object CurrencyFormat {
         if (parsed.isNaN() || parsed.isInfinite() || parsed < 0.0) return null
         return (parsed * 100.0).roundToLong()
     }
+
+    fun formatCentsCompact(cents: Long, locale: Locale = Locale.getDefault()): String {
+        val symbol = runCatching {
+            NumberFormat.getCurrencyInstance(locale).currency?.symbol
+        }.getOrNull().orEmpty().ifBlank { "$" }
+        val dollars = cents / 100.0
+        val absDollars = abs(dollars)
+        val sign = if (cents < 0L) "-" else ""
+        return when {
+            absDollars >= 1_000_000.0 -> {
+                val m = absDollars / 1_000_000.0
+                val formatted = if (m >= 10.0 || m % 1.0 < 0.05) {
+                    String.format(locale, "%.0f", m)
+                } else {
+                    String.format(locale, "%.1f", m)
+                }
+                "$sign$symbol${formatted}M"
+            }
+            absDollars >= 1_000.0 -> {
+                val k = absDollars / 1_000.0
+                val formatted = if (k >= 10.0 || k % 1.0 < 0.05) {
+                    String.format(locale, "%.0f", k)
+                } else {
+                    String.format(locale, "%.1f", k)
+                }
+                "$sign$symbol${formatted}k"
+            }
+            else -> "$sign$symbol${absDollars.roundToLong()}"
+        }
+    }
 }

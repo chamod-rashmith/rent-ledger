@@ -2,17 +2,23 @@ package com.example.data
 
 import android.content.Context
 import com.example.R
+import com.example.domain.AnalyticsRange
 import com.example.domain.ExpiringLeaseAlert
+import com.example.domain.FinancialAnalyticsSummary
 import com.example.domain.LedgerDate
+import com.example.domain.MonthlyAnalyticsPoint
 import com.example.domain.MonthlyCollectionSummary
 import com.example.domain.OverdueRentAlert
 import com.example.domain.PaymentMethod
+import com.example.domain.PaymentMethodBreakdown
+import com.example.domain.PropertyAnalyticsBreakdown
 import com.example.domain.PropertySummary
 import com.example.domain.PropertyType
 import com.example.domain.RentRollEntry
 import com.example.domain.RentStatus
 import com.example.domain.UnitWithLease
 import com.example.domain.YearMonthKey
+import kotlin.math.roundToInt
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentReference
@@ -34,6 +40,7 @@ import java.util.Locale
 data class LedgerSnapshot(
     val properties: List<PropertySummary>,
     val allPayments: List<RentPaymentEntity>,
+    val allLeases: List<TenantLeaseEntity> = emptyList(),
 )
 
 class RentLedgerRepository(
@@ -71,18 +78,24 @@ class RentLedgerRepository(
             combine(
                 observeProperties(userId),
                 observeUnits(userId),
-                observeActiveLeases(userId),
+                observeAllLeases(userId),
                 observePayments(userId),
-            ) { properties, units, activeLeases, payments ->
-                val leaseByUnitId = activeLeases.associateBy { it.unitId }
+            ) { properties, units, leases, payments ->
+                val activeLeaseByUnitId = leases
+                    .filter { it.active }
+                    .associateBy { it.unitId }
                 val unitsByPropertyId = units.groupBy { it.propertyId }
                 val summaries = properties.map { property ->
                     val propUnits = unitsByPropertyId[property.id].orEmpty().map { unit ->
-                        UnitWithLease(unit = unit, activeLease = leaseByUnitId[unit.id])
+                        UnitWithLease(unit = unit, activeLease = activeLeaseByUnitId[unit.id])
                     }
                     PropertySummary(property = property, units = propUnits)
                 }
-                LedgerSnapshot(properties = summaries, allPayments = payments)
+                LedgerSnapshot(
+                    properties = summaries,
+                    allPayments = payments,
+                    allLeases = leases,
+                )
             }
         )
     }
@@ -113,10 +126,9 @@ class RentLedgerRepository(
             .catch { error -> logAndRethrowFlowError(error, uid, path) }
     }
 
-    private fun observeActiveLeases(uid: String): Flow<List<TenantLeaseEntity>> {
+    private fun observeAllLeases(uid: String): Flow<List<TenantLeaseEntity>> {
         val path = "users/$uid/leases"
         return leasesCollection(uid)
-            .whereEqualTo("active", true)
             .snapshots()
             .map { snapshot ->
                 snapshot.toObjects(
@@ -746,6 +758,187 @@ class RentLedgerRepository(
                 }
             }
             return alerts.sortedBy { it.daysRemaining }
+        }
+
+        fun computeFinancialAnalytics(
+            snapshot: LedgerSnapshot,
+            anchorPeriod: YearMonthKey,
+            range: AnalyticsRange,
+            propertyIdFilter: String? = null,
+        ): FinancialAnalyticsSummary {
+            val validFilterId = propertyIdFilter?.takeIf { filterId ->
+                snapshot.properties.any { it.property.id == filterId }
+            }
+            val scopedProperties = if (validFilterId == null) {
+                snapshot.properties
+            } else {
+                snapshot.properties.filter { it.property.id == validFilterId }
+            }
+            val scopedUnitIds = scopedProperties
+                .flatMap { it.units }
+                .map { it.unit.id }
+                .toSet()
+
+            val effectiveLeases = snapshot.allLeases.ifEmpty {
+                snapshot.properties.flatMap { it.units }.mapNotNull { it.activeLease }
+            }.filter { it.unitId in scopedUnitIds }
+
+            val leasesByUnitId = effectiveLeases.groupBy { it.unitId }
+            val scopedPayments = snapshot.allPayments.filter { payment ->
+                (validFilterId == null || payment.propertyId == validFilterId) &&
+                    payment.unitId in scopedUnitIds
+            }
+            val paymentsByPeriod = scopedPayments.groupBy {
+                YearMonthKey(it.billingYear, it.billingMonth)
+            }
+
+            val months = (range.months - 1 downTo 0).map { offset ->
+                anchorPeriod.minusMonths(offset)
+            }
+            val monthSet = months.toSet()
+            val allScopedUnits = scopedProperties.flatMap { it.units }
+            val totalUnits = allScopedUnits.size
+
+            val monthlyPoints = months.map { period ->
+                val periodStartDay = period.firstDay().toEpochDay()
+                val periodEndDay = period.lastDay().toEpochDay()
+                val periodPayments = paymentsByPeriod[period].orEmpty()
+                val paidUnitIds = periodPayments.map { it.unitId }.toSet()
+
+                var occupiedCount = 0
+                var expectedCents = 0L
+
+                for (unitWithLease in allScopedUnits) {
+                    val unit = unitWithLease.unit
+                    val unitLeases = leasesByUnitId[unit.id].orEmpty()
+                    val coveredByLease = unitLeases.any { lease ->
+                        val overlapsDates = lease.leaseStartEpochDay <= periodEndDay &&
+                            lease.leaseEndEpochDay >= periodStartDay
+                        val activeForAnchor = lease.active &&
+                            period == anchorPeriod &&
+                            lease.leaseStartEpochDay <= periodEndDay
+                        overlapsDates || activeForAnchor
+                    }
+                    val occupiedInPeriod = coveredByLease || unit.id in paidUnitIds
+                    if (occupiedInPeriod) {
+                        occupiedCount += 1
+                        expectedCents += unit.monthlyRentCents
+                    }
+                }
+
+                val collectedCents = periodPayments.sumOf { it.amountPaidCents }
+                MonthlyAnalyticsPoint(
+                    period = period,
+                    expectedCents = expectedCents,
+                    collectedCents = collectedCents,
+                    totalUnits = totalUnits,
+                    occupiedUnits = occupiedCount,
+                )
+            }
+
+            val totalExpectedCents = monthlyPoints.sumOf { it.expectedCents }
+            val totalCollectedCents = monthlyPoints.sumOf { it.collectedCents }
+            val avgCollectionRate = if (totalExpectedCents > 0L) {
+                (totalCollectedCents.toFloat() / totalExpectedCents.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val avgOccupancyRate = if (monthlyPoints.isNotEmpty() && totalUnits > 0) {
+                monthlyPoints.map { it.occupancyRate }.average().toFloat().coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+
+            val currentOccupiedUnits = scopedProperties.sumOf { it.occupiedUnits }
+            val currentOccupancyRate = if (totalUnits > 0) {
+                (currentOccupiedUnits.toFloat() / totalUnits.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+
+            val latestPoint = monthlyPoints.lastOrNull()
+            val prevPoint = monthlyPoints.dropLast(1).lastOrNull()
+            val collectionDeltaPercent = if (latestPoint != null && prevPoint != null && prevPoint.collectedCents > 0L) {
+                val delta = (latestPoint.collectedCents - prevPoint.collectedCents).toDouble() /
+                    prevPoint.collectedCents.toDouble()
+                (delta * 100.0).roundToInt()
+            } else {
+                null
+            }
+
+            val rangePayments = scopedPayments.filter {
+                YearMonthKey(it.billingYear, it.billingMonth) in monthSet
+            }
+
+            // Per-property breakdown across all properties (or filtered property)
+            val propertyBreakdowns = scopedProperties.map { propSummary ->
+                val propUnitIds = propSummary.units.map { it.unit.id }.toSet()
+                val propPayments = rangePayments.filter { it.propertyId == propSummary.property.id }
+                val propCollected = propPayments.sumOf { it.amountPaidCents }
+                val propPaymentsByPeriod = propPayments.groupBy {
+                    YearMonthKey(it.billingYear, it.billingMonth)
+                }
+
+                var propExpected = 0L
+                for (period in months) {
+                    val periodStartDay = period.firstDay().toEpochDay()
+                    val periodEndDay = period.lastDay().toEpochDay()
+                    val paidInPeriod = propPaymentsByPeriod[period].orEmpty().map { it.unitId }.toSet()
+                    for (unitWithLease in propSummary.units) {
+                        val unit = unitWithLease.unit
+                        val unitLeases = leasesByUnitId[unit.id].orEmpty()
+                        val covered = unitLeases.any { lease ->
+                            (lease.leaseStartEpochDay <= periodEndDay && lease.leaseEndEpochDay >= periodStartDay) ||
+                                (lease.active && period == anchorPeriod && lease.leaseStartEpochDay <= periodEndDay)
+                        }
+                        if (covered || unit.id in paidInPeriod) {
+                            propExpected += unit.monthlyRentCents
+                        }
+                    }
+                }
+                PropertyAnalyticsBreakdown(
+                    property = propSummary.property,
+                    totalUnits = propUnitIds.size,
+                    occupiedUnits = propSummary.occupiedUnits,
+                    expectedCents = propExpected,
+                    collectedCents = propCollected,
+                )
+            }.sortedByDescending { it.collectedCents }
+
+            val totalRangePaymentsCents = rangePayments.sumOf { it.amountPaidCents }
+            val paymentMethodBreakdowns = if (totalRangePaymentsCents > 0L) {
+                rangePayments
+                    .groupBy { PaymentMethod.fromStored(it.paymentMethod) }
+                    .map { (method, list) ->
+                        val sum = list.sumOf { it.amountPaidCents }
+                        PaymentMethodBreakdown(
+                            method = method,
+                            totalCents = sum,
+                            paymentCount = list.size,
+                            share = (sum.toFloat() / totalRangePaymentsCents.toFloat()).coerceIn(0f, 1f),
+                        )
+                    }
+                    .sortedByDescending { it.totalCents }
+            } else {
+                emptyList()
+            }
+
+            return FinancialAnalyticsSummary(
+                range = range,
+                anchorPeriod = anchorPeriod,
+                selectedPropertyId = validFilterId,
+                monthlyPoints = monthlyPoints,
+                totalExpectedCents = totalExpectedCents,
+                totalCollectedCents = totalCollectedCents,
+                averageCollectionRate = avgCollectionRate,
+                averageOccupancyRate = avgOccupancyRate,
+                currentOccupancyRate = currentOccupancyRate,
+                currentOccupiedUnits = currentOccupiedUnits,
+                totalUnits = totalUnits,
+                collectionDeltaPercent = collectionDeltaPercent,
+                propertyBreakdowns = propertyBreakdowns,
+                paymentMethodBreakdowns = paymentMethodBreakdowns,
+            )
         }
     }
 }

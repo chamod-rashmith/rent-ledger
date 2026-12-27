@@ -9,7 +9,9 @@ import com.example.data.RentLedgerRepository
 import com.example.data.RentPaymentEntity
 import com.example.data.TenantLeaseEntity
 import com.example.data.UnitEntity
+import com.example.domain.AnalyticsRange
 import com.example.domain.ExpiringLeaseAlert
+import com.example.domain.FinancialAnalyticsSummary
 import com.example.domain.LedgerDate
 import com.example.domain.MonthlyCollectionSummary
 import com.example.domain.OverdueRentAlert
@@ -76,6 +78,7 @@ data class RentLedgerUiState(
     ),
     val overdueAlerts: List<OverdueRentAlert> = emptyList(),
     val expiringLeaseAlerts: List<ExpiringLeaseAlert> = emptyList(),
+    val analytics: FinancialAnalyticsSummary = FinancialAnalyticsSummary(),
 ) {
     val totalAlertCount: Int get() = overdueAlerts.size + expiringLeaseAlerts.size
 
@@ -102,6 +105,13 @@ class RentLedgerViewModel(
     private val selectedPeriod = MutableStateFlow(YearMonthKey.current())
     private val selectedFilter = MutableStateFlow(RentRollFilter.ALL)
     private val searchQuery = MutableStateFlow("")
+    private val analyticsRange = MutableStateFlow(AnalyticsRange.SIX_MONTHS)
+    private val analyticsPropertyId = MutableStateFlow<String?>(null)
+
+    private val analyticsControls = combine(
+        analyticsRange,
+        analyticsPropertyId,
+    ) { range, propertyId -> range to propertyId }
 
     private val _events = MutableSharedFlow<LedgerUiEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<LedgerUiEvent> = _events.asSharedFlow()
@@ -125,13 +135,24 @@ class RentLedgerViewModel(
         selectedPeriod,
         selectedFilter,
         searchQuery,
-    ) { stream: LedgerStreamState, period: YearMonthKey, filter: RentRollFilter, query: String ->
+        analyticsControls,
+    ) { stream: LedgerStreamState,
+        period: YearMonthKey,
+        filter: RentRollFilter,
+        query: String,
+        controls: Pair<AnalyticsRange, String?> ->
+        val (range, propFilterId) = controls
         when (stream) {
             is LedgerStreamState.Loading -> RentLedgerUiState(
                 isLoading = true,
                 selectedPeriod = period,
                 selectedFilter = filter,
                 propertySearchQuery = query,
+                analytics = FinancialAnalyticsSummary(
+                    range = range,
+                    anchorPeriod = period,
+                    selectedPropertyId = propFilterId,
+                ),
             )
             is LedgerStreamState.Error -> RentLedgerUiState(
                 isLoading = false,
@@ -139,6 +160,11 @@ class RentLedgerViewModel(
                 selectedPeriod = period,
                 selectedFilter = filter,
                 propertySearchQuery = query,
+                analytics = FinancialAnalyticsSummary(
+                    range = range,
+                    anchorPeriod = period,
+                    selectedPropertyId = propFilterId,
+                ),
             )
             is LedgerStreamState.Ready -> {
                 val snapshot = stream.snapshot
@@ -171,6 +197,12 @@ class RentLedgerViewModel(
                 val summary = RentLedgerRepository.computeSummary(snapshot, rentRollAll, period)
                 val overdueAlerts = RentLedgerRepository.computeOverdueAndDueSoonAlerts(snapshot, today)
                 val expiringLeases = RentLedgerRepository.computeExpiringLeaseAlerts(snapshot, today)
+                val analytics = RentLedgerRepository.computeFinancialAnalytics(
+                    snapshot = snapshot,
+                    anchorPeriod = period,
+                    range = range,
+                    propertyIdFilter = propFilterId,
+                )
 
                 RentLedgerUiState(
                     isLoading = false,
@@ -185,6 +217,7 @@ class RentLedgerViewModel(
                     monthlySummary = summary,
                     overdueAlerts = overdueAlerts,
                     expiringLeaseAlerts = expiringLeases,
+                    analytics = analytics,
                 )
             }
         }
@@ -216,6 +249,14 @@ class RentLedgerViewModel(
 
     fun updateSearchQuery(query: String) {
         searchQuery.value = query
+    }
+
+    fun selectAnalyticsRange(range: AnalyticsRange) {
+        analyticsRange.value = range
+    }
+
+    fun selectAnalyticsProperty(propertyId: String?) {
+        analyticsPropertyId.value = propertyId
     }
 
     fun saveProperty(

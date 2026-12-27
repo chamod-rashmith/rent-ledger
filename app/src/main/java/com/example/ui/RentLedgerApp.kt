@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.ReceiptLong
@@ -86,6 +88,7 @@ import com.example.ui.components.RenewLeaseSheet
 import com.example.ui.components.TenantLeaseFormSheet
 import com.example.ui.components.UnitFormSheet
 import com.example.ui.screens.AlertsScreen
+import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.PropertiesScreen
 import com.example.ui.screens.PropertyDetailScreen
@@ -95,6 +98,7 @@ import kotlinx.coroutines.launch
 const val ROUTE_OVERVIEW = "overview"
 const val ROUTE_PROPERTIES = "properties"
 const val ROUTE_RENT_ROLL = "rent_roll"
+const val ROUTE_ANALYTICS = "analytics"
 const val ROUTE_ALERTS = "alerts"
 const val ROUTE_PROPERTY_DETAIL = "property_detail/{propertyId}"
 
@@ -127,6 +131,13 @@ private val TopLevelDestinations = listOf(
         selectedIcon = Icons.Filled.ReceiptLong,
         unselectedIcon = Icons.Outlined.ReceiptLong,
         testTag = "nav_tab_rent_roll",
+    ),
+    TopLevelDestination(
+        route = ROUTE_ANALYTICS,
+        labelRes = R.string.nav_analytics,
+        selectedIcon = Icons.Filled.BarChart,
+        unselectedIcon = Icons.Outlined.BarChart,
+        testTag = "nav_tab_analytics",
     ),
     TopLevelDestination(
         route = ROUTE_ALERTS,
@@ -255,6 +266,7 @@ fun RentLedgerApp(
                         },
                         onOpenAllProperties = { navigateToTab(ROUTE_PROPERTIES) },
                         onOpenAllAlerts = { navigateToTab(ROUTE_ALERTS) },
+                        onOpenAnalytics = { navigateToTab(ROUTE_ANALYTICS) },
                         onRecordPayment = { entry ->
                             paymentSheetRequest = PaymentSheetRequest(entry)
                         },
@@ -296,6 +308,23 @@ fun RentLedgerApp(
                             scope.launch {
                                 snackbarHostState.showSnackbar(noContactAppMsg)
                             }
+                        },
+                    )
+                }
+
+                composable(ROUTE_ANALYTICS) {
+                    AnalyticsScreen(
+                        uiState = uiState,
+                        onPreviousMonth = viewModel::selectPreviousMonth,
+                        onNextMonth = viewModel::selectNextMonth,
+                        onSelectRange = viewModel::selectAnalyticsRange,
+                        onSelectPropertyFilter = viewModel::selectAnalyticsProperty,
+                        onAddProperty = {
+                            editingProperty = null
+                            showPropertySheet = true
+                        },
+                        onOpenProperty = { propertyId ->
+                            navController.navigate("property_detail/$propertyId")
                         },
                     )
                 }
@@ -467,6 +496,12 @@ fun RentLedgerApp(
                                     icon = { Icon(Icons.Filled.ReceiptLong, contentDescription = null) },
                                     text = { Text(stringResource(R.string.nav_rent_roll)) },
                                     modifier = Modifier.testTag("fab_menu_rent_roll"),
+                                )
+                                FloatingActionButtonMenuItem(
+                                    onClick = { navigateToTab(ROUTE_ANALYTICS) },
+                                    icon = { Icon(Icons.Filled.BarChart, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.nav_analytics)) },
+                                    modifier = Modifier.testTag("fab_menu_analytics"),
                                 )
                                 FloatingActionButtonMenuItem(
                                     onClick = { navigateToTab(ROUTE_ALERTS) },

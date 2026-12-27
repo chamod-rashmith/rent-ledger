@@ -6,6 +6,7 @@ import com.example.data.RentLedgerRepository
 import com.example.data.RentPaymentEntity
 import com.example.data.TenantLeaseEntity
 import com.example.data.UnitEntity
+import com.example.domain.AnalyticsRange
 import com.example.domain.CurrencyFormat
 import com.example.domain.LedgerDate
 import com.example.domain.PaymentMethod
@@ -14,6 +15,7 @@ import com.example.domain.PropertyType
 import com.example.domain.RentStatus
 import com.example.domain.UnitWithLease
 import com.example.domain.YearMonthKey
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -172,5 +174,190 @@ class RentLedgerDomainTest {
         assertEquals("lease_100", expiringAlerts.first().lease.id)
         assertTrue(expiringAlerts.first().isUrgent)
         assertEquals(26, expiringAlerts.first().daysRemaining)
+    }
+
+    @Test
+    fun financialAnalytics_computesCollectionTrendsOccupancyAndPropertyFilter() {
+        val anchor = YearMonthKey(2026, 12)
+        val propA = PropertyEntity(
+            id = "prop_a",
+            userId = "user_1",
+            name = "Cedar Lofts",
+            propertyType = PropertyType.APARTMENT.name,
+        )
+        val propB = PropertyEntity(
+            id = "prop_b",
+            userId = "user_1",
+            name = "Oak Duplex",
+            propertyType = PropertyType.DUPLEX.name,
+        )
+        val unitA1 = UnitEntity(
+            id = "unit_a1",
+            userId = "user_1",
+            propertyId = "prop_a",
+            unitLabel = "101",
+            monthlyRentCents = 200000L,
+            dueDayOfMonth = 1,
+        )
+        val unitA2 = UnitEntity(
+            id = "unit_a2",
+            userId = "user_1",
+            propertyId = "prop_a",
+            unitLabel = "102",
+            monthlyRentCents = 150000L,
+            dueDayOfMonth = 1,
+        )
+        val unitB1 = UnitEntity(
+            id = "unit_b1",
+            userId = "user_1",
+            propertyId = "prop_b",
+            unitLabel = "North",
+            monthlyRentCents = 100000L,
+            dueDayOfMonth = 5,
+        )
+
+        val activeLeaseA1 = TenantLeaseEntity(
+            id = "lease_a1",
+            userId = "user_1",
+            propertyId = "prop_a",
+            unitId = "unit_a1",
+            tenantName = "Maya Lin",
+            leaseStartEpochDay = LedgerDate(2026, 7, 1).toEpochDay(),
+            leaseEndEpochDay = LedgerDate(2027, 6, 30).toEpochDay(),
+            active = true,
+        )
+        // Archived lease that occupied unitA2 from Jul–Sep 2026, then vacated
+        val archivedLeaseA2 = TenantLeaseEntity(
+            id = "lease_a2_old",
+            userId = "user_1",
+            propertyId = "prop_a",
+            unitId = "unit_a2",
+            tenantName = "Liam Ortiz",
+            leaseStartEpochDay = LedgerDate(2026, 7, 1).toEpochDay(),
+            leaseEndEpochDay = LedgerDate(2026, 9, 30).toEpochDay(),
+            active = false,
+        )
+        val activeLeaseB1 = TenantLeaseEntity(
+            id = "lease_b1",
+            userId = "user_1",
+            propertyId = "prop_b",
+            unitId = "unit_b1",
+            tenantName = "Nora Cho",
+            leaseStartEpochDay = LedgerDate(2026, 10, 1).toEpochDay(),
+            leaseEndEpochDay = LedgerDate(2027, 9, 30).toEpochDay(),
+            active = true,
+        )
+
+        val payments = listOf(
+            RentPaymentEntity(
+                id = "p_nov_a1",
+                userId = "user_1",
+                propertyId = "prop_a",
+                unitId = "unit_a1",
+                leaseId = "lease_a1",
+                billingYear = 2026,
+                billingMonth = 11,
+                amountPaidCents = 200000L,
+                paidDateEpochDay = LedgerDate(2026, 11, 2).toEpochDay(),
+                paymentMethod = PaymentMethod.BANK_TRANSFER.name,
+                receiptNumber = "RL-202611-0001",
+            ),
+            RentPaymentEntity(
+                id = "p_dec_a1",
+                userId = "user_1",
+                propertyId = "prop_a",
+                unitId = "unit_a1",
+                leaseId = "lease_a1",
+                billingYear = 2026,
+                billingMonth = 12,
+                amountPaidCents = 200000L,
+                paidDateEpochDay = LedgerDate(2026, 12, 1).toEpochDay(),
+                paymentMethod = PaymentMethod.BANK_TRANSFER.name,
+                receiptNumber = "RL-202612-0001",
+            ),
+            RentPaymentEntity(
+                id = "p_dec_b1",
+                userId = "user_1",
+                propertyId = "prop_b",
+                unitId = "unit_b1",
+                leaseId = "lease_b1",
+                billingYear = 2026,
+                billingMonth = 12,
+                amountPaidCents = 100000L,
+                paidDateEpochDay = LedgerDate(2026, 12, 4).toEpochDay(),
+                paymentMethod = PaymentMethod.CASH.name,
+                receiptNumber = "RL-202612-0002",
+            ),
+        )
+
+        val snapshot = LedgerSnapshot(
+            properties = listOf(
+                PropertySummary(
+                    property = propA,
+                    units = listOf(
+                        UnitWithLease(unitA1, activeLeaseA1),
+                        UnitWithLease(unitA2, null),
+                    ),
+                ),
+                PropertySummary(
+                    property = propB,
+                    units = listOf(
+                        UnitWithLease(unitB1, activeLeaseB1),
+                    ),
+                ),
+            ),
+            allPayments = payments,
+            allLeases = listOf(activeLeaseA1, archivedLeaseA2, activeLeaseB1),
+        )
+
+        val summary = RentLedgerRepository.computeFinancialAnalytics(
+            snapshot = snapshot,
+            anchorPeriod = anchor,
+            range = AnalyticsRange.SIX_MONTHS,
+        )
+
+        assertEquals(6, summary.monthlyPoints.size)
+        assertEquals(YearMonthKey(2026, 7), summary.monthlyPoints.first().period)
+        assertEquals(YearMonthKey(2026, 12), summary.monthlyPoints.last().period)
+
+        // July 2026: unitA1 + archived unitA2 occupied (2 of 3 units)
+        val july = summary.monthlyPoints.first()
+        assertEquals(2, july.occupiedUnits)
+        assertEquals(3, july.totalUnits)
+        assertEquals(350000L, july.expectedCents)
+
+        // Dec 2026: unitA1 + unitB1 occupied (2 of 3 units), fully collected ($3,000)
+        val dec = summary.monthlyPoints.last()
+        assertEquals(2, dec.occupiedUnits)
+        assertEquals(300000L, dec.expectedCents)
+        assertEquals(300000L, dec.collectedCents)
+        assertEquals(0L, dec.outstandingCents)
+
+        // MoM collected delta: Nov $2,000 -> Dec $3,000 = +50%
+        assertEquals(50, summary.collectionDeltaPercent)
+        assertEquals(2, summary.paymentMethodBreakdowns.size)
+        assertEquals(PaymentMethod.BANK_TRANSFER, summary.paymentMethodBreakdowns.first().method)
+
+        // Property filter scopes strictly to prop_a
+        val propAOnly = RentLedgerRepository.computeFinancialAnalytics(
+            snapshot = snapshot,
+            anchorPeriod = anchor,
+            range = AnalyticsRange.SIX_MONTHS,
+            propertyIdFilter = "prop_a",
+        )
+        assertEquals(2, propAOnly.totalUnits)
+        assertEquals(1, propAOnly.currentOccupiedUnits)
+        assertEquals(400000L, propAOnly.totalCollectedCents)
+        assertEquals(1, propAOnly.propertyBreakdowns.size)
+    }
+
+    @Test
+    fun compactCurrencyFormat_formatsThousandsAndMillionsCleanly() {
+        assertEquals("$0", CurrencyFormat.formatCentsCompact(0L, Locale.US))
+        assertEquals("$850", CurrencyFormat.formatCentsCompact(85000L, Locale.US))
+        assertEquals("$2.5k", CurrencyFormat.formatCentsCompact(250000L, Locale.US))
+        assertEquals("$12k", CurrencyFormat.formatCentsCompact(1200000L, Locale.US))
+        assertEquals("$1.5M", CurrencyFormat.formatCentsCompact(150000000L, Locale.US))
+        assertEquals(YearMonthKey(2025, 12), YearMonthKey(2026, 12).minusMonths(12))
     }
 }

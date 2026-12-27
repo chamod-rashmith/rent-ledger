@@ -1,0 +1,812 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.HomeWork
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.domain.AnalyticsRange
+import com.example.domain.CurrencyFormat
+import com.example.domain.FinancialAnalyticsSummary
+import com.example.domain.PropertyAnalyticsBreakdown
+import com.example.ui.RentLedgerUiState
+import com.example.ui.components.ExpressiveLoadingState
+import com.example.ui.components.IllustratedEmptyState
+import com.example.ui.components.LedgerCard
+import com.example.ui.components.MonthSelectorBar
+import com.example.ui.components.MonthlyOccupancyRateChart
+import com.example.ui.components.MonthlyRentCollectionBarChart
+import com.example.ui.components.PaymentMethodMixBar
+import com.example.ui.components.StatusPill
+import com.example.ui.theme.LedgerNumberMediumStyle
+import com.example.ui.theme.LedgerNumberSmallStyle
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AnalyticsScreen(
+    uiState: RentLedgerUiState,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectRange: (AnalyticsRange) -> Unit,
+    onSelectPropertyFilter: (String?) -> Unit,
+    onAddProperty: () -> Unit,
+    onOpenProperty: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (uiState.isLoading) {
+        ExpressiveLoadingState(modifier = modifier)
+        return
+    }
+
+    val analytics = uiState.analytics
+    val points = analytics.monthlyPoints
+    var selectedMonthIndex by remember(points.size, analytics.anchorPeriod) {
+        mutableIntStateOf((points.lastIndex).coerceAtLeast(0))
+    }
+
+    LaunchedEffect(points.size, analytics.anchorPeriod) {
+        selectedMonthIndex = (points.lastIndex).coerceAtLeast(0)
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 16.dp,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item(key = "analytics_header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 760.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.analytics_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.analytics_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    MonthSelectorBar(
+                        period = uiState.selectedPeriod,
+                        onPrevious = onPreviousMonth,
+                        onNext = onNextMonth,
+                    )
+                }
+
+                if (uiState.properties.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AnalyticsFilterControls(
+                        selectedRange = analytics.range,
+                        selectedPropertyId = analytics.selectedPropertyId,
+                        properties = uiState.properties.map { it.property.id to it.property.name },
+                        onSelectRange = onSelectRange,
+                        onSelectPropertyFilter = onSelectPropertyFilter,
+                    )
+                }
+            }
+        }
+
+        if (uiState.properties.isEmpty() || !analytics.hasPortfolioData) {
+            item(key = "analytics_empty") {
+                IllustratedEmptyState(
+                    title = stringResource(R.string.analytics_empty_title),
+                    body = stringResource(R.string.analytics_empty_body),
+                    actionLabel = stringResource(R.string.overview_add_first_property),
+                    onAction = onAddProperty,
+                    actionTestTag = "analytics_add_property_button",
+                )
+            }
+        } else {
+            item(key = "analytics_kpis") {
+                AnalyticsKpiGrid(
+                    analytics = analytics,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp),
+                )
+            }
+
+            item(key = "analytics_rent_bar_chart_card") {
+                LedgerCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp)
+                        .testTag("analytics_collection_chart_card"),
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.BarChart,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.analytics_collection_trend_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.analytics_range_window_fmt,
+                                        analytics.range.months,
+                                        analytics.anchorPeriod.formatShort(),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    MonthlyRentCollectionBarChart(
+                        points = points,
+                        selectedIndex = selectedMonthIndex,
+                        onSelectIndex = { selectedMonthIndex = it },
+                    )
+                }
+            }
+
+            item(key = "analytics_occupancy_chart_card") {
+                LedgerCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp)
+                        .testTag("analytics_occupancy_chart_card"),
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.HomeWork,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.analytics_occupancy_trend_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.analytics_avg_occupancy_fmt,
+                                    (analytics.averageOccupancyRate * 100f).roundToInt(),
+                                    analytics.range.months,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    MonthlyOccupancyRateChart(
+                        points = points,
+                        selectedIndex = selectedMonthIndex,
+                        onSelectIndex = { selectedMonthIndex = it },
+                    )
+                }
+            }
+
+            if (analytics.propertyBreakdowns.isNotEmpty()) {
+                item(key = "analytics_property_breakdown") {
+                    PropertyPerformanceCard(
+                        breakdowns = analytics.propertyBreakdowns,
+                        rangeMonths = analytics.range.months,
+                        onOpenProperty = onOpenProperty,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp),
+                    )
+                }
+            }
+
+            if (analytics.paymentMethodBreakdowns.isNotEmpty()) {
+                item(key = "analytics_payment_methods") {
+                    LedgerCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp)
+                            .testTag("analytics_payment_methods_card"),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PieChart,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.analytics_payment_mix_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.analytics_payment_mix_subtitle_fmt,
+                                        CurrencyFormat.formatCents(analytics.totalCollectedCents),
+                                        analytics.range.months,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        PaymentMethodMixBar(breakdowns = analytics.paymentMethodBreakdowns)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AnalyticsFilterControls(
+    selectedRange: AnalyticsRange,
+    selectedPropertyId: String?,
+    properties: List<Pair<String, String>>,
+    onSelectRange: (AnalyticsRange) -> Unit,
+    onSelectPropertyFilter: (String?) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 6M / 12M connected range toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            val ranges = AnalyticsRange.entries
+            ranges.forEachIndexed { index, range ->
+                val selected = selectedRange == range
+                ToggleButton(
+                    checked = selected,
+                    onCheckedChange = { onSelectRange(range) },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .semantics { role = Role.RadioButton }
+                        .testTag("analytics_range_${range.shortLabel.lowercase()}"),
+                ) {
+                    Text(
+                        text = if (range == AnalyticsRange.SIX_MONTHS) {
+                            stringResource(R.string.analytics_range_6m)
+                        } else {
+                            stringResource(R.string.analytics_range_12m)
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        // Optional per-property scope toggle strip when portfolio has > 1 property
+        if (properties.size > 1) {
+            val scopeOptions = buildList<Pair<String?, String>> {
+                add(null to stringResource(R.string.analytics_all_properties))
+                properties.forEach { (id, name) -> add(id to name) }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            ) {
+                scopeOptions.forEachIndexed { index, (propId, label) ->
+                    val selected = selectedPropertyId == propId
+                    ToggleButton(
+                        checked = selected,
+                        onCheckedChange = { onSelectPropertyFilter(propId) },
+                        shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            scopeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { role = Role.RadioButton }
+                            .testTag(if (propId == null) "analytics_scope_all" else "analytics_scope_$propId"),
+                    ) {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AnalyticsKpiGrid(
+    analytics: FinancialAnalyticsSummary,
+    modifier: Modifier = Modifier,
+) {
+    val collectionPct = (analytics.averageCollectionRate * 100f).roundToInt()
+    val currentOccPct = (analytics.currentOccupancyRate * 100f).roundToInt()
+    val avgOccPct = (analytics.averageOccupancyRate * 100f).roundToInt()
+    val animatedCollection by animateFloatAsState(
+        targetValue = analytics.averageCollectionRate,
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "analytics_collection_rate",
+    )
+
+    BoxWithConstraints(modifier = modifier) {
+        val isWide = maxWidth >= 560.dp
+
+        val collectedCard: @Composable (Modifier) -> Unit = { cardModifier ->
+            KpiStatCard(
+                title = stringResource(R.string.analytics_kpi_collected_fmt, analytics.range.months),
+                value = CurrencyFormat.formatCents(analytics.totalCollectedCents),
+                icon = Icons.Outlined.Payments,
+                accentColor = MaterialTheme.colorScheme.primary,
+                badge = analytics.collectionDeltaPercent?.let { delta ->
+                    val prefix = if (delta >= 0) "+" else ""
+                    "$prefix$delta% MoM"
+                },
+                badgeIcon = analytics.collectionDeltaPercent?.let { delta ->
+                    if (delta >= 0) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown
+                },
+                badgeIsPositive = (analytics.collectionDeltaPercent ?: 0) >= 0,
+                subtitle = stringResource(
+                    R.string.analytics_kpi_expected_sub_fmt,
+                    CurrencyFormat.formatCents(analytics.totalExpectedCents),
+                ),
+                modifier = cardModifier.testTag("analytics_kpi_collected"),
+            )
+        }
+
+        val collectionRateCard: @Composable (Modifier) -> Unit = { cardModifier ->
+            LedgerCard(
+                modifier = cardModifier.testTag("analytics_kpi_collection_rate"),
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.analytics_kpi_collection_rate),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "$collectionPct%",
+                    style = LedgerNumberMediumStyle.copy(fontSize = MaterialTheme.typography.headlineSmall.fontSize),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LinearWavyProgressIndicator(
+                    progress = { animatedCollection },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primaryContainer,
+                )
+            }
+        }
+
+        val occupancyCard: @Composable (Modifier) -> Unit = { cardModifier ->
+            KpiStatCard(
+                title = stringResource(R.string.analytics_kpi_occupancy),
+                value = "$currentOccPct%",
+                icon = Icons.Outlined.HomeWork,
+                accentColor = MaterialTheme.colorScheme.tertiary,
+                subtitle = "${analytics.currentOccupiedUnits}/${analytics.totalUnits} units • Avg $avgOccPct%",
+                modifier = cardModifier.testTag("analytics_kpi_occupancy"),
+            )
+        }
+
+        val outstandingCard: @Composable (Modifier) -> Unit = { cardModifier ->
+            val hasGap = analytics.totalOutstandingCents > 0L
+            KpiStatCard(
+                title = stringResource(R.string.analytics_kpi_outstanding),
+                value = CurrencyFormat.formatCents(analytics.totalOutstandingCents),
+                icon = Icons.Outlined.AccountBalanceWallet,
+                accentColor = if (hasGap) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                subtitle = if (hasGap) {
+                    stringResource(R.string.analytics_kpi_outstanding_sub)
+                } else {
+                    stringResource(R.string.analytics_kpi_fully_collected)
+                },
+                modifier = cardModifier.testTag("analytics_kpi_outstanding"),
+            )
+        }
+
+        if (isWide) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                collectedCard(Modifier.weight(1f))
+                collectionRateCard(Modifier.weight(1f))
+                occupancyCard(Modifier.weight(1f))
+                outstandingCard(Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    collectedCard(Modifier.weight(1f))
+                    collectionRateCard(Modifier.weight(1f))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    occupancyCard(Modifier.weight(1f))
+                    outstandingCard(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KpiStatCard(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    accentColor: Color,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    badge: String? = null,
+    badgeIcon: ImageVector? = null,
+    badgeIsPositive: Boolean = true,
+) {
+    LedgerCard(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = value,
+            style = LedgerNumberMediumStyle.copy(fontSize = MaterialTheme.typography.headlineSmall.fontSize),
+            color = accentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (badge != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (badgeIsPositive) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.errorContainer
+                },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (badgeIcon != null) {
+                        Icon(
+                            imageVector = badgeIcon,
+                            contentDescription = null,
+                            tint = if (badgeIsPositive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            },
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                    }
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (badgeIsPositive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PropertyPerformanceCard(
+    breakdowns: List<PropertyAnalyticsBreakdown>,
+    rangeMonths: Int,
+    onOpenProperty: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LedgerCard(
+        modifier = modifier.testTag("analytics_property_breakdown_card"),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(38.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Apartment,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.analytics_property_performance_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.analytics_property_performance_sub_fmt, rangeMonths),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        breakdowns.forEachIndexed { index, item ->
+            if (index > 0) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+            }
+            PropertyBreakdownRow(
+                item = item,
+                onClick = { onOpenProperty(item.property.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PropertyBreakdownRow(
+    item: PropertyAnalyticsBreakdown,
+    onClick: () -> Unit,
+) {
+    val occPct = (item.occupancyRate * 100f).roundToInt()
+    val collPct = (item.collectionRate * 100f).roundToInt()
+
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = Color.Transparent,
+        border = BorderStroke(0.dp, Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag("analytics_property_row_${item.property.id}"),
+    ) {
+        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.property.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${item.occupiedUnits}/${item.totalUnits} occupied ($occPct%)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = CurrencyFormat.formatCents(item.collectedCents),
+                        style = LedgerNumberSmallStyle,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "of ${CurrencyFormat.formatCents(item.expectedCents)} ($collPct%)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            // Dual-bar compact visual: collection fill
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(item.collectionRate.coerceIn(0f, 1f))
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
+        }
+    }
+}

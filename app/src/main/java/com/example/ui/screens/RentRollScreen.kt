@@ -1,0 +1,491 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.domain.CurrencyFormat
+import com.example.domain.RentRollEntry
+import com.example.domain.RentRollFilter
+import com.example.domain.RentStatus
+import com.example.ui.RentLedgerUiState
+import com.example.ui.components.ExpressiveLoadingState
+import com.example.ui.components.IllustratedEmptyState
+import com.example.ui.components.LedgerCard
+import com.example.ui.components.MonthSelectorBar
+import com.example.ui.components.RentStatusBadge
+import com.example.ui.components.launchDialer
+import com.example.ui.components.launchSmsComposer
+import com.example.ui.theme.LedgerNumberMediumStyle
+import com.example.ui.theme.LedgerNumberSmallStyle
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun RentRollScreen(
+    uiState: RentLedgerUiState,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectFilter: (RentRollFilter) -> Unit,
+    onRecordPayment: (RentRollEntry, Long?) -> Unit,
+    onOpenReceipt: (RentRollEntry) -> Unit,
+    onOpenProperties: () -> Unit,
+    onContactUnavailable: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (uiState.isLoading) {
+        ExpressiveLoadingState(modifier = modifier)
+        return
+    }
+
+    val summary = uiState.monthlySummary
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 16.dp,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item(key = "header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 760.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.rent_roll_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    MonthSelectorBar(
+                        period = uiState.selectedPeriod,
+                        onPrevious = onPreviousMonth,
+                        onNext = onNextMonth,
+                    )
+                }
+
+                if (uiState.rentRollAll.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    LedgerCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.overview_collected_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = CurrencyFormat.formatCents(summary.collectedCents),
+                                    style = LedgerNumberMediumStyle,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = stringResource(R.string.overview_remaining_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = CurrencyFormat.formatCents(summary.remainingCents),
+                                    style = LedgerNumberMediumStyle,
+                                    color = if (summary.remainingCents > 0L) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = stringResource(R.string.rent_status_paid),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "${summary.paidUnits}/${uiState.rentRollAll.size}",
+                                    style = LedgerNumberMediumStyle,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    val filterItems = listOf(
+                        Triple(
+                            RentRollFilter.ALL,
+                            "${stringResource(R.string.rent_roll_filter_all)} (${uiState.rentRollAll.size})",
+                            "rent_filter_all",
+                        ),
+                        Triple(
+                            RentRollFilter.OVERDUE,
+                            "${stringResource(R.string.rent_roll_filter_overdue)} (${uiState.rentRollAll.count { it.status == RentStatus.OVERDUE }})",
+                            "rent_filter_overdue",
+                        ),
+                        Triple(
+                            RentRollFilter.UNPAID,
+                            "${stringResource(R.string.rent_roll_filter_unpaid)} (${uiState.rentRollAll.count { it.status == RentStatus.OVERDUE || it.status == RentStatus.DUE_SOON || it.status == RentStatus.UPCOMING }})",
+                            "rent_filter_unpaid",
+                        ),
+                        Triple(
+                            RentRollFilter.PARTIAL,
+                            "${stringResource(R.string.rent_roll_filter_partial)} (${uiState.rentRollAll.count { it.status == RentStatus.PARTIAL }})",
+                            "rent_filter_partial",
+                        ),
+                        Triple(
+                            RentRollFilter.PAID,
+                            "${stringResource(R.string.rent_roll_filter_paid)} (${uiState.rentRollAll.count { it.status == RentStatus.PAID }})",
+                            "rent_filter_paid",
+                        ),
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        filterItems.forEachIndexed { index, (filter, label, tag) ->
+                            val selected = uiState.selectedFilter == filter
+                            ToggleButton(
+                                checked = selected,
+                                onCheckedChange = { onSelectFilter(filter) },
+                                shapes = when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    filterItems.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics { role = Role.RadioButton }
+                                    .testTag(tag),
+                            ) {
+                                Text(label)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (uiState.rentRollAll.isEmpty()) {
+            item(key = "empty_rent_roll") {
+                IllustratedEmptyState(
+                    title = stringResource(R.string.rent_roll_empty_title),
+                    body = stringResource(R.string.rent_roll_empty_body),
+                    actionLabel = stringResource(R.string.properties_title),
+                    onAction = onOpenProperties,
+                    actionTestTag = "rent_roll_go_properties_button",
+                )
+            }
+        } else if (uiState.rentRollFiltered.isEmpty()) {
+            item(key = "empty_filter") {
+                IllustratedEmptyState(
+                    title = stringResource(R.string.rent_roll_filter_empty),
+                    body = uiState.selectedPeriod.formatFull(),
+                    showIllustration = false,
+                )
+            }
+        } else {
+            items(uiState.rentRollFiltered, key = { "${it.lease.id}_${it.billingPeriod}" }) { entry ->
+                RentRollRowCard(
+                    entry = entry,
+                    onRecordPayment = { amount -> onRecordPayment(entry, amount) },
+                    onOpenReceipt = { onOpenReceipt(entry) },
+                    onContactUnavailable = onContactUnavailable,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RentRollRowCard(
+    entry: RentRollEntry,
+    onRecordPayment: (Long?) -> Unit,
+    onOpenReceipt: () -> Unit,
+    onContactUnavailable: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    LedgerCard(
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.testTag("rent_roll_card_${entry.lease.id}"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${entry.property.name} • ${entry.unit.unitLabel}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${entry.lease.tenantName} • Due ${entry.dueDate.formatShort()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            RentStatusBadge(status = entry.status)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = "Rent ${CurrencyFormat.formatCents(entry.expectedCents)}",
+                    style = LedgerNumberSmallStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (entry.paidCents > 0L) {
+                    Text(
+                        text = "Paid ${CurrencyFormat.formatCents(entry.paidCents)}",
+                        style = LedgerNumberSmallStyle,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = if (entry.remainingCents == 0L) {
+                        stringResource(R.string.rent_status_paid)
+                    } else {
+                        "Due ${CurrencyFormat.formatCents(entry.remainingCents)}"
+                    },
+                    style = LedgerNumberMediumStyle,
+                    color = if (entry.remainingCents == 0L) {
+                        MaterialTheme.colorScheme.primary
+                    } else if (entry.status == RentStatus.OVERDUE) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+                entry.latestPayment?.let { latest ->
+                    Text(
+                        text = latest.receiptNumber,
+                        style = LedgerNumberSmallStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (entry.remainingCents > 0L) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SplitButtonLayout(
+                        leadingButton = {
+                            SplitButtonDefaults.LeadingButton(
+                                onClick = { onRecordPayment(null) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("rent_record_payment_${entry.lease.id}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Payments,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SplitButtonDefaults.LeadingIconSize),
+                                )
+                                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                                Text(
+                                    text = stringResource(
+                                        if (entry.paidCents > 0L) R.string.rent_roll_add_payment
+                                        else R.string.rent_roll_record_payment
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        },
+                        trailingButton = {
+                            SplitButtonDefaults.TrailingButton(
+                                checked = menuExpanded,
+                                onCheckedChange = { menuExpanded = it },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics {
+                                        stateDescription = if (menuExpanded) "Expanded" else "Collapsed"
+                                        contentDescription = "More payment options"
+                                    }
+                                    .testTag("rent_split_menu_${entry.lease.id}"),
+                            ) {
+                                val rotation: Float by animateFloatAsState(
+                                    targetValue = if (menuExpanded) 180f else 0f,
+                                    label = "split_chevron_rotation",
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(SplitButtonDefaults.TrailingIconSize)
+                                        .graphicsLayer { rotationZ = rotation },
+                                )
+                            }
+                        },
+                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Record 50% partial") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.PieChart, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onRecordPayment((entry.remainingCents / 2L).coerceAtLeast(100L))
+                            },
+                        )
+                        if (entry.lease.phone.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.alerts_call_tenant)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Call, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    if (!launchDialer(context, entry.lease.phone)) {
+                                        onContactUnavailable()
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.alerts_message_tenant)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Sms, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    val reminder = "Hi ${entry.lease.tenantName}, friendly reminder that rent of ${CurrencyFormat.formatCents(entry.remainingCents)} for ${entry.unit.unitLabel} (${entry.billingPeriod.formatFull()}) is due ${entry.dueDate.formatShort()}."
+                                    if (!launchSmsComposer(context, entry.lease.phone, reminder)) {
+                                        onContactUnavailable()
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            if (entry.payments.isNotEmpty()) {
+                FilledTonalButton(
+                    onClick = onOpenReceipt,
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .weight(if (entry.remainingCents > 0L) 0.62f else 1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("rent_view_receipt_${entry.lease.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ReceiptLong,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.rent_roll_view_receipt))
+                }
+            }
+        }
+    }
+}

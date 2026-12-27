@@ -1,0 +1,274 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.domain.CurrencyFormat
+import com.example.domain.PropertySummary
+import com.example.domain.PropertyType
+import com.example.ui.RentLedgerUiState
+import com.example.ui.components.ExpressiveLoadingState
+import com.example.ui.components.IllustratedEmptyState
+import com.example.ui.components.LedgerCard
+import com.example.ui.components.StatusPill
+import com.example.ui.theme.LedgerNumberMediumStyle
+
+@Composable
+fun PropertiesScreen(
+    uiState: RentLedgerUiState,
+    onSearchQueryChange: (String) -> Unit,
+    onAddProperty: () -> Unit,
+    onOpenProperty: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (uiState.isLoading) {
+        ExpressiveLoadingState(modifier = modifier)
+        return
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 16.dp,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item(key = "header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 760.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.properties_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (uiState.properties.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = uiState.propertySearchQuery,
+                        onValueChange = onSearchQueryChange,
+                        placeholder = { Text(stringResource(R.string.properties_search_hint)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        trailingIcon = if (uiState.propertySearchQuery.isNotEmpty()) {
+                            {
+                                IconButton(
+                                    onClick = { onSearchQueryChange("") },
+                                    modifier = Modifier.testTag("properties_clear_search"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.cd_clear_search),
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(999.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("properties_search_input"),
+                    )
+                }
+            }
+        }
+
+        if (uiState.properties.isEmpty()) {
+            item(key = "empty") {
+                IllustratedEmptyState(
+                    title = stringResource(R.string.properties_empty_title),
+                    body = stringResource(R.string.properties_empty_body),
+                    actionLabel = stringResource(R.string.properties_add),
+                    onAction = onAddProperty,
+                    actionTestTag = "properties_empty_add_button",
+                )
+            }
+        } else if (uiState.filteredProperties.isEmpty()) {
+            item(key = "no_matches") {
+                IllustratedEmptyState(
+                    title = stringResource(R.string.properties_no_results),
+                    body = stringResource(R.string.properties_search_hint),
+                    showIllustration = false,
+                )
+            }
+        } else {
+            items(uiState.filteredProperties, key = { it.property.id }) { summary ->
+                PropertyPortfolioCard(
+                    summary = summary,
+                    onClick = { onOpenProperty(summary.property.id) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropertyPortfolioCard(
+    summary: PropertySummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val typeLabel = PropertyType.fromStored(summary.property.propertyType).label
+    LedgerCard(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.testTag("property_card_${summary.property.id}"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(52.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Apartment,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = summary.property.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (summary.property.address.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = summary.property.address,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            StatusPill(
+                text = typeLabel,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val occupancyText = if (summary.totalUnits == 0) {
+                stringResource(R.string.property_no_units)
+            } else {
+                stringResource(
+                    R.string.property_units_count_fmt,
+                    summary.occupiedUnits,
+                    summary.totalUnits,
+                )
+            }
+            StatusPill(
+                text = occupancyText,
+                containerColor = if (summary.vacantUnits > 0) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else if (summary.totalUnits > 0) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (summary.vacantUnits > 0) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else if (summary.totalUnits > 0) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Text(
+                text = stringResource(
+                    R.string.property_monthly_expected_fmt,
+                    CurrencyFormat.formatCents(summary.expectedMonthlyRentCents),
+                ),
+                style = LedgerNumberMediumStyle,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}

@@ -1,0 +1,175 @@
+<resources>
+    <string name="app_name">RentLedger</string>
+
+    <!-- Navigation -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_properties">Properties</string>
+    <string name="nav_rent_roll">Rent Roll</string>
+    <string name="nav_alerts">Alerts</string>
+
+    <!-- Overview Screen -->
+    <string name="overview_subtitle">Private Landlord Ledger</string>
+    <string name="overview_collected_label">Collected</string>
+    <string name="overview_expected_label">Expected</string>
+    <string name="overview_remaining_label">Outstanding</string>
+    <string name="overview_occupancy_label">Occupancy</string>
+    <string name="overview_attention_title">Needs Attention</string>
+    <string name="overview_view_all_alerts">View all</string>
+    <string name="overview_portfolio_title">Portfolio Summary</string>
+    <string name="overview_view_properties">Manage</string>
+    <string name="overview_empty_title">Your ledger is ready</string>
+    <string name="overview_empty_body">Add your first rental property, define its units and tenant leases, and track monthly collections completely offline.</string>
+    <string name="overview_add_first_property">Add First Property</string>
+    <string name="overview_all_clear_title">All accounts in order</string>
+    <string name="overview_all_clear_body">No overdue rent balances or leases expiring in the next 60 days.</string>
+
+    <!-- Properties Screen -->
+    <string name="properties_title">Properties</string>
+    <string name="properties_search_hint">Search properties or addresses…</string>
+    <string name="properties_add">Add Property</string>
+    <string name="properties_empty_title">No properties yet</string>
+    <string name="properties_empty_body">Organize apartments, houses, duplexes, or commercial spaces in one private ledger.</string>
+    <string name="properties_no_results">No matching properties found</string>
+    <string name="property_units_count_fmt">%1$d of %2$d occupied</string>
+    <string name="property_no_units">No units added yet</string>
+    <string name="property_monthly_expected_fmt">%1$s / mo</string>
+
+    <!-- Property Detail Screen -->
+    <string name="property_detail_back">Back</string>
+    <string name="property_detail_edit">Edit property</string>
+    <string name="property_detail_delete">Delete property</string>
+    <string name="property_detail_units_header">Units &amp; Leases</string>
+    <string name="property_detail_add_unit">Add Unit</string>
+    <string name="property_detail_empty_units_title">Add units to this property</string>
+    <string name="property_detail_empty_units_body">Each unit tracks its monthly rent, due day, active tenant, and lease dates.</string>
+    <string name="unit_status_occupied">Occupied</string>
+    <string name="unit_status_vacant">Vacant</string>
+    <string name="unit_assign_tenant">Assign Tenant</string>
+    <string name="unit_edit_lease">Edit Lease</string>
+    <string name="unit_vacate">Vacate Unit</string>
+    <string name="unit_edit">Edit unit</string>
+    <string name="unit_delete">Delete unit</string>
+    <string name="unit_due_day_fmt">Due day %1$d</string>
+    <string name="unit_deposit_fmt">Deposit %1$s</string>
+    <string name="unit_lease_range_fmt">Lease %1$s – %2$s</string>
+
+    <!-- Rent Roll Screen -->
+    <string name="rent_roll_title">Rent Roll</string>
+    <string name="rent_roll_prev_month">Previous month</string>
+    <string name="rent_roll_next_month">Next month</string>
+    <string name="rent_roll_filter_all">All</string>
+    <string name="rent_roll_filter_overdue">Overdue</string>
+    <string name="rent_roll_filter_unpaid">Unpaid</string>
+    <string name="rent_roll_filter_partial">Partial</string>
+    <string name="rent_roll_filter_paid">Paid</string>
+    <string name="rent_roll_record_payment">Record Payment</string>
+    <string name="rent_roll_add_payment">Add Payment</string>
+    <string name="rent_roll_view_receipt">Receipt</string>
+    <string name="rent_roll_empty_title">No occupied units to bill</string>
+    <string name="rent_roll_empty_body">Add a property, create units, and assign active tenants to track monthly rent here.</string>
+    <string name="rent_roll_filter_empty">No units match this status filter for the selected month.</string>
+    <string name="rent_status_paid">Paid</string>
+    <string name="rent_status_partial">Partial</string>
+    <string name="rent_status_overdue">Overdue</string>
+    <string name="rent_status_due_soon">Due Soon</string>
+    <string name="rent_status_upcoming">Upcoming</string>
+
+    <!-- Alerts Screen -->
+    <string name="alerts_title">Alerts</string>
+    <string name="alerts_overdue_section">Overdue &amp; Due Soon Rent</string>
+    <string name="alerts_lease_section">Expiring Leases</string>
+    <string name="alerts_empty_title">Everything is up to date</string>
+    <string name="alerts_empty_body">You have no overdue rent payments or leases expiring within the next 60 days.</string>
+    <string name="alerts_renew_lease">Renew Lease</string>
+    <string name="alerts_call_tenant">Call tenant</string>
+    <string name="alerts_message_tenant">Message tenant</string>
+    <string name="alerts_days_overdue_fmt">%1$d days overdue</string>
+    <string name="alerts_due_today">Due today</string>
+    <string name="alerts_due_in_days_fmt">Due in %1$d days</string>
+    <string name="alerts_lease_expired_fmt">Expired %1$d days ago</string>
+    <string name="alerts_lease_expires_today">Lease ends today</string>
+    <string name="alerts_lease_expires_in_fmt">Ends in %1$d days</string>
+
+    <!-- Forms & Dialogs -->
+    <string name="form_property_add_title">Add Property</string>
+    <string name="form_property_edit_title">Edit Property</string>
+    <string name="form_property_name_label">Property Name</string>
+    <string name="form_property_address_label">Street Address</string>
+    <string name="form_property_type_label">Property Type</string>
+    <string name="form_notes_label">Notes (Optional)</string>
+    <string name="form_unit_add_title">Add Unit</string>
+    <string name="form_unit_edit_title">Edit Unit</string>
+    <string name="form_unit_label">Unit Label (e.g. Apt 2B, Ground Floor)</string>
+    <string name="form_monthly_rent_label">Monthly Rent</string>
+    <string name="form_due_day_label">Rent Due Day (1–31)</string>
+    <string name="form_deposit_label">Security Deposit (Optional)</string>
+    <string name="form_lease_assign_title">Assign Tenant &amp; Lease</string>
+    <string name="form_lease_edit_title">Edit Tenant &amp; Lease</string>
+    <string name="form_tenant_name_label">Tenant Full Name</string>
+    <string name="form_tenant_phone_label">Phone Number (Optional)</string>
+    <string name="form_tenant_email_label">Email Address (Optional)</string>
+    <string name="form_lease_start_label">Lease Start Date</string>
+    <string name="form_lease_end_label">Lease End Date</string>
+    <string name="form_payment_title">Record Rent Payment</string>
+    <string name="form_payment_amount_label">Amount Received</string>
+    <string name="form_payment_date_label">Payment Date</string>
+    <string name="form_payment_method_label">Payment Method</string>
+    <string name="form_payment_reference_label">Reference / Memo (Optional)</string>
+    <string name="form_renew_title">Renew Lease</string>
+    <string name="form_renew_new_end_label">New Lease End Date</string>
+    <string name="form_renew_rent_label">Monthly Rent</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_close">Close</string>
+
+    <!-- Receipt -->
+    <string name="receipt_header">RENT PAYMENT RECEIPT</string>
+    <string name="receipt_share">Share Receipt</string>
+    <string name="receipt_delete_payment">Remove Entry</string>
+    <string name="receipt_number_label">Receipt No.</string>
+    <string name="receipt_billing_period_label">Billing Period</string>
+    <string name="receipt_paid_date_label">Payment Date</string>
+    <string name="receipt_method_label">Method</string>
+    <string name="receipt_property_unit_label">Property &amp; Unit</string>
+    <string name="receipt_tenant_label">Received From</string>
+    <string name="receipt_monthly_rent_label">Monthly Rent</string>
+    <string name="receipt_amount_paid_label">Amount Paid</string>
+    <string name="receipt_balance_label">Balance Remaining</string>
+    <string name="receipt_payments_history">Payments This Month</string>
+    <string name="receipt_paid_in_full">PAID IN FULL</string>
+    <string name="receipt_partial_stamp">PARTIAL PAYMENT</string>
+
+    <!-- Confirmations & Errors -->
+    <string name="confirm_delete_property_title">Delete property?</string>
+    <string name="confirm_delete_property_body">This will permanently remove the property, its units, tenant leases, and payment history from this device.</string>
+    <string name="confirm_delete_unit_title">Delete unit?</string>
+    <string name="confirm_delete_unit_body">This will permanently remove this unit, its leases, and associated payment receipts.</string>
+    <string name="confirm_vacate_unit_title">Mark unit vacant?</string>
+    <string name="confirm_vacate_unit_body">The current lease will be archived while preserving all historical payment receipts.</string>
+    <string name="confirm_delete_payment_title">Remove payment entry?</string>
+    <string name="confirm_delete_payment_body">This will delete this receipt entry and recalculate the monthly balance.</string>
+    <string name="error_required_field">This field is required</string>
+    <string name="error_invalid_amount">Enter a valid amount greater than 0</string>
+    <string name="error_invalid_due_day">Enter a day between 1 and 31</string>
+    <string name="error_invalid_date_range">Lease end date must be after start date</string>
+
+    <!-- Snackbar Messages -->
+    <string name="msg_property_saved">Property saved</string>
+    <string name="msg_property_deleted">Property deleted</string>
+    <string name="msg_unit_saved">Unit saved</string>
+    <string name="msg_unit_deleted">Unit deleted</string>
+    <string name="msg_lease_saved">Tenant lease saved</string>
+    <string name="msg_lease_renewed">Lease renewed</string>
+    <string name="msg_unit_vacated">Unit marked vacant</string>
+    <string name="msg_payment_recorded">Payment recorded • Receipt %1$s</string>
+    <string name="msg_payment_deleted">Payment entry removed</string>
+    <string name="msg_no_contact_app">No compatible app found on this device</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_hero_banner">Architectural illustration of warm stone rental townhouses and emerald greenery</string>
+    <string name="cd_empty_ledger">Illustration of an emerald rent ledger notebook and brass house key</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_pick_date">Choose date</string>
+</resources>

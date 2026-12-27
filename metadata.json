@@ -1,0 +1,6 @@
+{
+  "name": "RentLedger",
+  "description": "Offline-first rent management ledger for landlords to manage properties, units, tenant leases, monthly rent collections, payment receipts, and overdue or lease expiry alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

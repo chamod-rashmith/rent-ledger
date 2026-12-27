@@ -1,0 +1,671 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apartment
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.domain.CurrencyFormat
+import com.example.domain.ExpiringLeaseAlert
+import com.example.domain.OverdueRentAlert
+import com.example.domain.PropertySummary
+import com.example.domain.PropertyType
+import com.example.domain.RentRollEntry
+import com.example.ui.RentLedgerUiState
+import com.example.ui.components.ExpressiveLoadingState
+import com.example.ui.components.IllustratedEmptyState
+import com.example.ui.components.LedgerCard
+import com.example.ui.components.MonthSelectorBar
+import com.example.ui.components.SectionHeaderRow
+import com.example.ui.components.StatusPill
+import com.example.ui.theme.LedgerNumberHeroStyle
+import com.example.ui.theme.LedgerNumberMediumStyle
+import com.example.ui.theme.LedgerNumberSmallStyle
+import kotlin.math.abs
+
+@Composable
+fun OverviewScreen(
+    uiState: RentLedgerUiState,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onAddProperty: () -> Unit,
+    onOpenProperty: (Long) -> Unit,
+    onOpenAllProperties: () -> Unit,
+    onOpenAllAlerts: () -> Unit,
+    onRecordPayment: (RentRollEntry) -> Unit,
+    onRenewLease: (ExpiringLeaseAlert) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (uiState.isLoading) {
+        ExpressiveLoadingState(modifier = modifier)
+        return
+    }
+
+    val summary = uiState.monthlySummary
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = 112.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        item(key = "header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 760.dp),
+            ) {
+                OverviewHeaderBanner(
+                    totalProperties = summary.totalProperties,
+                    occupiedUnits = summary.occupiedUnits,
+                    totalUnits = summary.totalUnits,
+                )
+            }
+        }
+
+        if (uiState.properties.isEmpty()) {
+            item(key = "empty_portfolio") {
+                IllustratedEmptyState(
+                    title = stringResource(R.string.overview_empty_title),
+                    body = stringResource(R.string.overview_empty_body),
+                    actionLabel = stringResource(R.string.overview_add_first_property),
+                    onAction = onAddProperty,
+                    actionTestTag = "overview_add_first_property_button",
+                )
+            }
+        } else {
+            item(key = "collection_hero") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp),
+                ) {
+                    MonthlyCollectionHeroCard(
+                        uiState = uiState,
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth,
+                    )
+                }
+            }
+
+            item(key = "alerts_section_header") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp),
+                ) {
+                    SectionHeaderRow(
+                        title = stringResource(R.string.overview_attention_title),
+                        actionLabel = if (uiState.totalAlertCount > 0) {
+                            stringResource(R.string.overview_view_all_alerts)
+                        } else {
+                            null
+                        },
+                        onAction = onOpenAllAlerts,
+                        actionTestTag = "overview_view_all_alerts_button",
+                    )
+                }
+            }
+
+            if (uiState.totalAlertCount == 0) {
+                item(key = "all_clear") {
+                    LedgerCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp),
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.overview_all_clear_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                Text(
+                                    text = stringResource(R.string.overview_all_clear_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                val topOverdue = uiState.overdueAlerts.take(2)
+                items(topOverdue, key = { "ov_${it.entry.lease.id}_${it.entry.billingPeriod}" }) { alert ->
+                    OverviewOverdueAlertCard(
+                        alert = alert,
+                        onRecordPayment = { onRecordPayment(alert.entry) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp),
+                    )
+                }
+                val topLeases = uiState.expiringLeaseAlerts.take(2)
+                items(topLeases, key = { "le_${it.lease.id}" }) { alert ->
+                    OverviewExpiringLeaseCard(
+                        alert = alert,
+                        onRenewLease = { onRenewLease(alert) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp),
+                    )
+                }
+            }
+
+            item(key = "portfolio_header") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp),
+                ) {
+                    SectionHeaderRow(
+                        title = stringResource(R.string.overview_portfolio_title),
+                        actionLabel = stringResource(R.string.overview_view_properties),
+                        onAction = onOpenAllProperties,
+                        actionTestTag = "overview_manage_properties_button",
+                    )
+                }
+            }
+
+            items(uiState.properties.take(4), key = { "prop_${it.property.id}" }) { prop ->
+                OverviewPropertyRowCard(
+                    summary = prop,
+                    onClick = { onOpenProperty(prop.property.id) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewHeaderBanner(
+    totalProperties: Int,
+    occupiedUnits: Int,
+    totalUnits: Int,
+) {
+    val previewPainter = if (LocalInspectionMode.current) {
+        painterResource(R.drawable.img_ledger_hero_1798332260740)
+    } else {
+        null
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(152.dp),
+        ) {
+            AsyncImage(
+                model = R.drawable.img_ledger_hero_1798332260740,
+                contentDescription = stringResource(R.string.cd_hero_banner),
+                placeholder = previewPainter,
+                error = previewPainter,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            0.0f to MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+                            0.52f to MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.84f),
+                            1.0f to Color.Transparent,
+                        )
+                    ),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(horizontal = 22.dp, vertical = 18.dp)
+                    .fillMaxWidth(0.7f),
+            ) {
+                Text(
+                    text = stringResource(R.string.overview_subtitle).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (totalProperties > 0) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    StatusPill(
+                        text = "$totalProperties properties • $occupiedUnits/$totalUnits units",
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MonthlyCollectionHeroCard(
+    uiState: RentLedgerUiState,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+) {
+    val summary = uiState.monthlySummary
+    val animatedProgress by animateFloatAsState(
+        targetValue = summary.collectionProgress,
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "collection_progress",
+    )
+    val percentText = "${(summary.collectionProgress * 100).toInt()}%"
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) {
+        Column(modifier = Modifier.padding(22.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.overview_collected_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f),
+                    )
+                    Text(
+                        text = uiState.selectedPeriod.formatFull(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.68f),
+                    )
+                }
+                MonthSelectorBar(
+                    period = uiState.selectedPeriod,
+                    onPrevious = onPreviousMonth,
+                    onNext = onNextMonth,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text(
+                    text = CurrencyFormat.formatCents(summary.collectedCents),
+                    style = LedgerNumberHeroStyle,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+                ) {
+                    Text(
+                        text = percentText,
+                        style = LedgerNumberMediumStyle,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            LinearWavyProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.onPrimary,
+                trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.24f),
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                HeroStatColumn(
+                    label = stringResource(R.string.overview_expected_label),
+                    value = CurrencyFormat.formatCents(summary.expectedCents),
+                )
+                HeroStatColumn(
+                    label = stringResource(R.string.overview_remaining_label),
+                    value = CurrencyFormat.formatCents(summary.remainingCents),
+                )
+                HeroStatColumn(
+                    label = stringResource(R.string.overview_occupancy_label),
+                    value = "${summary.occupiedUnits}/${summary.totalUnits}",
+                    alignment = Alignment.End,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroStatColumn(
+    label: String,
+    value: String,
+    alignment: Alignment.Horizontal = Alignment.Start,
+) {
+    Column(horizontalAlignment = alignment) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = LedgerNumberSmallStyle,
+            color = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverviewOverdueAlertCard(
+    alert: OverdueRentAlert,
+    onRecordPayment: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = if (alert.isOverdue) {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+    }
+    val border = if (alert.isOverdue) {
+        MaterialTheme.colorScheme.error.copy(alpha = 0.3f)
+    } else {
+        MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
+    }
+    val accent = if (alert.isOverdue) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.secondary
+    }
+    val timingText = when {
+        alert.isOverdue -> stringResource(R.string.alerts_days_overdue_fmt, alert.entry.daysOverdue)
+        alert.entry.daysUntilDue == 0 -> stringResource(R.string.alerts_due_today)
+        else -> stringResource(R.string.alerts_due_in_days_fmt, alert.entry.daysUntilDue)
+    }
+
+    LedgerCard(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        containerColor = container,
+        borderColor = border,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.WarningAmber,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "${alert.entry.property.name} • ${alert.entry.unit.unitLabel}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${alert.entry.lease.tenantName} • $timingText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = accent,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = CurrencyFormat.formatCents(alert.entry.remainingCents),
+                style = LedgerNumberMediumStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onRecordPayment,
+            shapes = ButtonDefaults.shapes(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("overview_record_payment_${alert.entry.lease.id}"),
+        ) {
+            Text(stringResource(R.string.rent_roll_record_payment))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverviewExpiringLeaseCard(
+    alert: ExpiringLeaseAlert,
+    onRenewLease: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = if (alert.isUrgent) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.secondary
+    }
+    val statusLine = when {
+        alert.daysRemaining < 0 -> stringResource(R.string.alerts_lease_expired_fmt, abs(alert.daysRemaining))
+        alert.daysRemaining == 0 -> stringResource(R.string.alerts_lease_expires_today)
+        else -> stringResource(R.string.alerts_lease_expires_in_fmt, alert.daysRemaining)
+    }
+
+    LedgerCard(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+        borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.EventBusy,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "${alert.property.name} • ${alert.unit.unitLabel}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${alert.lease.tenantName} • $statusLine",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = accent,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onRenewLease,
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("overview_renew_lease_${alert.lease.id}"),
+            ) {
+                Text(stringResource(R.string.alerts_renew_lease))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewPropertyRowCard(
+    summary: PropertySummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LedgerCard(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        modifier = modifier.testTag("overview_property_card_${summary.property.id}"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Apartment,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = summary.property.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subtitle = if (summary.totalUnits == 0) {
+                        stringResource(R.string.property_no_units)
+                    } else {
+                        stringResource(
+                            R.string.property_units_count_fmt,
+                            summary.occupiedUnits,
+                            summary.totalUnits,
+                        )
+                    }
+                    Text(
+                        text = "${PropertyType.fromStored(summary.property.propertyType).label} • $subtitle",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = CurrencyFormat.formatCents(summary.expectedMonthlyRentCents),
+                style = LedgerNumberMediumStyle,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}

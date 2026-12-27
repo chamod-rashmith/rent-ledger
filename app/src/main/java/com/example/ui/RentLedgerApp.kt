@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.outlined.Apartment
@@ -76,11 +77,13 @@ import com.example.data.PropertyEntity
 import com.example.data.RentPaymentEntity
 import com.example.data.UnitEntity
 import com.example.domain.ExpiringLeaseAlert
+import com.example.domain.ExportReportType
 import com.example.domain.RentRollEntry
 import com.example.domain.UnitWithLease
 import com.example.domain.YearMonthKey
 import com.example.ui.components.AccountSheet
 import com.example.ui.components.ConfirmActionDialog
+import com.example.ui.components.ExportReportSheet
 import com.example.ui.components.PaymentReceiptDialog
 import com.example.ui.components.PropertyFormSheet
 import com.example.ui.components.RecordPaymentSheet
@@ -190,6 +193,7 @@ fun RentLedgerApp(
     var paymentSheetRequest by remember { mutableStateOf<PaymentSheetRequest?>(null) }
     var renewLeaseTarget by remember { mutableStateOf<ExpiringLeaseAlert?>(null) }
     var receiptDialogTarget by remember { mutableStateOf<ReceiptDialogTarget?>(null) }
+    var exportSheetType by remember { mutableStateOf<ExportReportType?>(null) }
 
     // Confirm dialogs
     var deletingProperty by remember { mutableStateOf<PropertyEntity?>(null) }
@@ -304,6 +308,7 @@ fun RentLedgerApp(
                             )
                         },
                         onOpenProperties = { navigateToTab(ROUTE_PROPERTIES) },
+                        onExportLedger = { exportSheetType = ExportReportType.MONTHLY_LEDGER },
                         onContactUnavailable = {
                             scope.launch {
                                 snackbarHostState.showSnackbar(noContactAppMsg)
@@ -326,6 +331,7 @@ fun RentLedgerApp(
                         onOpenProperty = { propertyId ->
                             navController.navigate("property_detail/$propertyId")
                         },
+                        onExportReport = { exportSheetType = ExportReportType.FINANCIAL_ANALYTICS },
                     )
                 }
 
@@ -504,6 +510,15 @@ fun RentLedgerApp(
                                     modifier = Modifier.testTag("fab_menu_analytics"),
                                 )
                                 FloatingActionButtonMenuItem(
+                                    onClick = {
+                                        fabMenuExpanded = false
+                                        exportSheetType = ExportReportType.MONTHLY_LEDGER
+                                    },
+                                    icon = { Icon(Icons.Filled.Description, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.export_sheet_title)) },
+                                    modifier = Modifier.testTag("fab_menu_export_report"),
+                                )
+                                FloatingActionButtonMenuItem(
                                     onClick = { navigateToTab(ROUTE_ALERTS) },
                                     icon = { Icon(Icons.Filled.Notifications, contentDescription = null) },
                                     text = { Text(stringResource(R.string.nav_alerts)) },
@@ -620,6 +635,24 @@ fun RentLedgerApp(
             propertyCount = uiState.monthlySummary.totalProperties,
             unitCount = uiState.monthlySummary.totalUnits,
             onDismiss = { showAccountSheet = false },
+        )
+    }
+
+    val activeExportType = exportSheetType
+    if (activeExportType != null) {
+        ExportReportSheet(
+            uiState = uiState,
+            initialReportType = activeExportType,
+            landlordName = userDisplayName,
+            onDismiss = { exportSheetType = null },
+            onExportMessage = { msg ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = msg,
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
         )
     }
 

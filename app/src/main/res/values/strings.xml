@@ -53,6 +53,23 @@
     <string name="analytics_property_performance_sub_fmt">Occupancy &amp; collection over %1$d months</string>
     <string name="analytics_payment_mix_title">Payment Methods</string>
     <string name="analytics_payment_mix_subtitle_fmt">%1$s collected over %2$d months</string>
+    <string name="analytics_export_report">Export Financial Report</string>
+
+    <!-- Export Ledger & Reports -->
+    <string name="export_sheet_title">Export Ledger &amp; Report</string>
+    <string name="export_report_type_label">Report Scope</string>
+    <string name="export_type_monthly_ledger">Monthly Ledger</string>
+    <string name="export_type_financial_report">Financial Report</string>
+    <string name="export_format_label">Export Format</string>
+    <string name="export_format_summary">Formatted Summary (.txt)</string>
+    <string name="export_format_csv">Spreadsheet (.csv)</string>
+    <string name="export_preview_label">Formatted Preview</string>
+    <string name="export_action_share">Share Summary</string>
+    <string name="export_action_save_file">Save File</string>
+    <string name="export_action_copy">Copy</string>
+    <string name="export_saved_msg_fmt">Saved %1$s</string>
+    <string name="export_save_failed">Unable to save file to selected location</string>
+    <string name="export_copied_msg">Report summary copied to clipboard</string>
 
     <!-- Authentication & Cloud Account -->
     <string name="auth_welcome_title">Sign in to sync your rental ledger</string>
@@ -117,6 +134,7 @@
     <string name="rent_roll_record_payment">Record Payment</string>
     <string name="rent_roll_add_payment">Add Payment</string>
     <string name="rent_roll_view_receipt">Receipt</string>
+    <string name="rent_roll_export_ledger">Export Monthly Ledger</string>
     <string name="rent_roll_empty_title">No occupied units to bill</string>
     <string name="rent_roll_empty_body">Add a property, create units, and assign active tenants to track monthly rent here.</string>
     <string name="rent_roll_filter_empty">No units match this status filter for the selected month.</string>

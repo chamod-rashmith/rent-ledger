@@ -8,7 +8,10 @@ import com.example.data.TenantLeaseEntity
 import com.example.data.UnitEntity
 import com.example.domain.AnalyticsRange
 import com.example.domain.CurrencyFormat
+import com.example.domain.ExportFormat
+import com.example.domain.ExportReportType
 import com.example.domain.LedgerDate
+import com.example.domain.LedgerReportFormatter
 import com.example.domain.PaymentMethod
 import com.example.domain.PropertySummary
 import com.example.domain.PropertyType
@@ -359,5 +362,108 @@ class RentLedgerDomainTest {
         assertEquals("$12k", CurrencyFormat.formatCentsCompact(1200000L, Locale.US))
         assertEquals("$1.5M", CurrencyFormat.formatCentsCompact(150000000L, Locale.US))
         assertEquals(YearMonthKey(2025, 12), YearMonthKey(2026, 12).minusMonths(12))
+    }
+
+    @Test
+    fun ledgerReportFormatter_generatesFormattedSummariesAndEscapedCsv() {
+        val period = YearMonthKey(2026, 12)
+        val today = LedgerDate(2026, 12, 26)
+        val property = PropertyEntity(
+            id = "prop_export",
+            userId = "user_1",
+            name = "Harbor View, \"North\"",
+            address = "55 Bay St",
+            propertyType = PropertyType.APARTMENT.name,
+        )
+        val unit = UnitEntity(
+            id = "unit_export",
+            userId = "user_1",
+            propertyId = "prop_export",
+            unitLabel = "Suite 4A",
+            monthlyRentCents = 180000L,
+            dueDayOfMonth = 1,
+        )
+        val lease = TenantLeaseEntity(
+            id = "lease_export",
+            userId = "user_1",
+            propertyId = "prop_export",
+            unitId = "unit_export",
+            tenantName = "Elena Vance",
+            leaseStartEpochDay = LedgerDate(2026, 7, 1).toEpochDay(),
+            leaseEndEpochDay = LedgerDate(2027, 6, 30).toEpochDay(),
+            active = true,
+        )
+        val payment = RentPaymentEntity(
+            id = "pay_export",
+            userId = "user_1",
+            propertyId = "prop_export",
+            unitId = "unit_export",
+            leaseId = "lease_export",
+            billingYear = 2026,
+            billingMonth = 12,
+            amountPaidCents = 180000L,
+            paidDateEpochDay = LedgerDate(2026, 12, 2).toEpochDay(),
+            paymentMethod = PaymentMethod.BANK_TRANSFER.name,
+            receiptNumber = "RL-202612-0001",
+        )
+        val snapshot = LedgerSnapshot(
+            properties = listOf(PropertySummary(property, listOf(UnitWithLease(unit, lease)))),
+            allPayments = listOf(payment),
+            allLeases = listOf(lease),
+        )
+        val roll = RentLedgerRepository.computeRentRoll(snapshot, period, today)
+        val monthlySummary = RentLedgerRepository.computeSummary(snapshot, roll, period)
+        val analytics = RentLedgerRepository.computeFinancialAnalytics(
+            snapshot = snapshot,
+            anchorPeriod = period,
+            range = AnalyticsRange.SIX_MONTHS,
+        )
+
+        val monthlyTxt = LedgerReportFormatter.generate(
+            reportType = ExportReportType.MONTHLY_LEDGER,
+            format = ExportFormat.FORMATTED_SUMMARY,
+            period = period,
+            monthlySummary = monthlySummary,
+            rentRoll = roll,
+            analytics = analytics,
+            landlordName = "Alex Morgan",
+            generatedOn = today,
+            locale = Locale.US,
+        )
+        assertEquals("RentLedger_Monthly_2026-12.txt", monthlyTxt.fileName)
+        assertTrue(monthlyTxt.content.contains("RENTLEDGER — MONTHLY COLLECTION LEDGER"))
+        assertTrue(monthlyTxt.content.contains("December 2026"))
+        assertTrue(monthlyTxt.content.contains("Elena Vance"))
+        assertTrue(monthlyTxt.content.contains("RL-202612-0001"))
+        assertTrue(monthlyTxt.content.contains("$1,800.00"))
+
+        val monthlyCsv = LedgerReportFormatter.generate(
+            reportType = ExportReportType.MONTHLY_LEDGER,
+            format = ExportFormat.CSV_SPREADSHEET,
+            period = period,
+            monthlySummary = monthlySummary,
+            rentRoll = roll,
+            analytics = analytics,
+            generatedOn = today,
+            locale = Locale.US,
+        )
+        assertEquals("RentLedger_Monthly_2026-12.csv", monthlyCsv.fileName)
+        assertTrue(monthlyCsv.content.contains("\"Harbor View, \"\"North\"\"\""))
+        assertTrue(monthlyCsv.content.contains("1800.00"))
+
+        val analyticsTxt = LedgerReportFormatter.generate(
+            reportType = ExportReportType.FINANCIAL_ANALYTICS,
+            format = ExportFormat.FORMATTED_SUMMARY,
+            period = period,
+            monthlySummary = monthlySummary,
+            rentRoll = roll,
+            analytics = analytics,
+            generatedOn = today,
+            locale = Locale.US,
+        )
+        assertEquals("RentLedger_Analytics_6M_2026-12.txt", analyticsTxt.fileName)
+        assertTrue(analyticsTxt.content.contains("FINANCIAL ANALYTICS REPORT"))
+        assertTrue(analyticsTxt.content.contains("MONTHLY COLLECTION & OCCUPANCY TRENDS"))
+        assertTrue(analyticsTxt.content.contains("Bank Transfer"))
     }
 }

@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Zero-Trust Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPropertyType(value) {
+      return value in ['APARTMENT', 'HOUSE', 'DUPLEX', 'STUDIO', 'COMMERCIAL'];
+    }
+
+    function isValidPaymentMethod(value) {
+      return value in ['BANK_TRANSFER', 'CASH', 'CHECK', 'CARD', 'MOBILE_PAY'];
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidProperty(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'address', 'propertyType', 'notes', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'name', 'address', 'propertyType', 'notes', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.address is string && data.address.size() <= 240 &&
+             data.propertyType is string && isValidPropertyType(data.propertyType) &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUnit(data, userId) {
+      return data.keys().hasAll(['userId', 'propertyId', 'unitLabel', 'monthlyRentCents', 'dueDayOfMonth', 'securityDepositCents', 'notes', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'propertyId', 'unitLabel', 'monthlyRentCents', 'dueDayOfMonth', 'securityDepositCents', 'notes', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             isValidId(data.propertyId) &&
+             data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 80 &&
+             data.monthlyRentCents is int && data.monthlyRentCents >= 1 && data.monthlyRentCents <= 1000000000 &&
+             data.dueDayOfMonth is int && data.dueDayOfMonth >= 1 && data.dueDayOfMonth <= 31 &&
+             data.securityDepositCents is int && data.securityDepositCents >= 0 && data.securityDepositCents <= 1000000000 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLease(data, userId) {
+      return data.keys().hasAll(['userId', 'propertyId', 'unitId', 'tenantName', 'phone', 'email', 'leaseStartEpochDay', 'leaseEndEpochDay', 'active', 'notes', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'propertyId', 'unitId', 'tenantName', 'phone', 'email', 'leaseStartEpochDay', 'leaseEndEpochDay', 'active', 'notes', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isValidId(data.unitId) &&
+             data.tenantName is string && data.tenantName.size() >= 1 && data.tenantName.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.leaseStartEpochDay is int && data.leaseStartEpochDay >= 0 && data.leaseStartEpochDay <= 100000 &&
+             data.leaseEndEpochDay is int && data.leaseEndEpochDay > data.leaseStartEpochDay && data.leaseEndEpochDay <= 100000 &&
+             data.active is bool &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPayment(data, userId) {
+      return data.keys().hasAll(['userId', 'propertyId', 'unitId', 'leaseId', 'billingYear', 'billingMonth', 'amountPaidCents', 'paidDateEpochDay', 'paymentMethod', 'receiptNumber', 'note', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'propertyId', 'unitId', 'leaseId', 'billingYear', 'billingMonth', 'amountPaidCents', 'paidDateEpochDay', 'paymentMethod', 'receiptNumber', 'note', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isValidId(data.unitId) &&
+             isValidId(data.leaseId) &&
+             data.billingYear is int && data.billingYear >= 2000 && data.billingYear <= 2100 &&
+             data.billingMonth is int && data.billingMonth >= 1 && data.billingMonth <= 12 &&
+             data.amountPaidCents is int && data.amountPaidCents >= 1 && data.amountPaidCents <= 1000000000 &&
+             data.paidDateEpochDay is int && data.paidDateEpochDay >= 0 && data.paidDateEpochDay <= 100000 &&
+             data.paymentMethod is string && isValidPaymentMethod(data.paymentMethod) &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 40 &&
+             data.note is string && data.note.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Landlord Ledger Subcollections ---
+    match /users/{userId} {
+      // No root profile fields required; lock down root doc to owner only
+      allow read, write: if false;
+
+      match /properties/{propertyId} {
+        allow get: if isOwner(userId) && isValidId(propertyId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(propertyId) &&
+                         isValidProperty(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(propertyId) &&
+                         isValidProperty(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'address', 'propertyType', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(propertyId);
+      }
+
+      match /units/{unitId} {
+        allow get: if isOwner(userId) && isValidId(unitId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(unitId) &&
+                         isValidUnit(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/properties/$(incoming().propertyId));
+        allow update: if isOwner(userId) &&
+                         isValidId(unitId) &&
+                         isValidUnit(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Edit Unit Details
+                           incoming().diff(existing()).affectedKeys().hasOnly(['unitLabel', 'monthlyRentCents', 'dueDayOfMonth', 'securityDepositCents', 'notes', 'updatedAt']) ||
+                           // Action: Adjust Monthly Rent During Lease Renewal
+                           incoming().diff(existing()).affectedKeys().hasOnly(['monthlyRentCents', 'updatedAt'])
+                         );
+        allow delete: if isOwner(userId) && isValidId(unitId);
+      }
+
+      match /leases/{leaseId} {
+        allow get: if isOwner(userId) && isValidId(leaseId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(leaseId) &&
+                         isValidLease(incoming(), userId) &&
+                         incoming().active == true &&
+                         exists(/databases/$(database)/documents/users/$(userId)/properties/$(incoming().propertyId)) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/units/$(incoming().unitId));
+        allow update: if isOwner(userId) &&
+                         isValidId(leaseId) &&
+                         isValidLease(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().unitId == existing().unitId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().active == true && (
+                           // Action: Edit Active Lease Details
+                           (incoming().active == true &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['tenantName', 'phone', 'email', 'leaseStartEpochDay', 'leaseEndEpochDay', 'notes', 'updatedAt'])) ||
+                           // Action: Renew Active Lease End Date
+                           (incoming().active == true &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['leaseEndEpochDay', 'updatedAt'])) ||
+                           // Action: Vacate / Archive Lease (Terminal Transition)
+                           (incoming().active == false &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']))
+                         );
+        allow delete: if isOwner(userId) && isValidId(leaseId);
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         isValidPayment(incoming(), userId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/properties/$(incoming().propertyId)) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/units/$(incoming().unitId)) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/leases/$(incoming().leaseId));
+        // Payment receipts are immutable once recorded; landlords may only delete erroneous entries
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+    }
+  }
+}

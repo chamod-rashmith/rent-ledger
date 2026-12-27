@@ -19,22 +19,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -68,13 +74,18 @@ import com.example.ui.theme.LedgerNumberMediumStyle
 import com.example.ui.theme.LedgerNumberSmallStyle
 import kotlin.math.abs
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OverviewScreen(
     uiState: RentLedgerUiState,
+    userDisplayName: String?,
+    userPhotoUrl: String?,
+    onOpenAccount: () -> Unit,
+    onRetrySync: () -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onAddProperty: () -> Unit,
-    onOpenProperty: (Long) -> Unit,
+    onOpenProperty: (String) -> Unit,
     onOpenAllProperties: () -> Unit,
     onOpenAllAlerts: () -> Unit,
     onRecordPayment: (RentRollEntry) -> Unit,
@@ -109,11 +120,62 @@ fun OverviewScreen(
                     totalProperties = summary.totalProperties,
                     occupiedUnits = summary.occupiedUnits,
                     totalUnits = summary.totalUnits,
+                    userDisplayName = userDisplayName,
+                    userPhotoUrl = userPhotoUrl,
+                    onOpenAccount = onOpenAccount,
                 )
             }
         }
 
-        if (uiState.properties.isEmpty()) {
+        if (uiState.errorMessage != null) {
+            item(key = "sync_error") {
+                LedgerCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 760.dp)
+                        .testTag("overview_sync_error_card"),
+                    shape = MaterialTheme.shapes.large,
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+                    borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CloudOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.sync_error_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Text(
+                                text = uiState.errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onRetrySync,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("overview_retry_sync_button"),
+                    ) {
+                        Text(stringResource(R.string.action_retry))
+                    }
+                }
+            }
+        } else if (uiState.properties.isEmpty()) {
             item(key = "empty_portfolio") {
                 IllustratedEmptyState(
                     title = stringResource(R.string.overview_empty_title),
@@ -241,11 +303,15 @@ fun OverviewScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OverviewHeaderBanner(
     totalProperties: Int,
     occupiedUnits: Int,
     totalUnits: Int,
+    userDisplayName: String?,
+    userPhotoUrl: String?,
+    onOpenAccount: () -> Unit,
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_ledger_hero_1798332260740)
@@ -287,7 +353,7 @@ private fun OverviewHeaderBanner(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(horizontal = 22.dp, vertical = 18.dp)
-                    .fillMaxWidth(0.7f),
+                    .fillMaxWidth(0.75f),
             ) {
                 Text(
                     text = stringResource(R.string.overview_subtitle).uppercase(),
@@ -306,6 +372,34 @@ private fun OverviewHeaderBanner(
                         text = "$totalProperties properties • $occupiedUnits/$totalUnits units",
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            FilledTonalIconButton(
+                onClick = onOpenAccount,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .testTag("overview_account_button"),
+            ) {
+                if (!userPhotoUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = userPhotoUrl,
+                        contentDescription = stringResource(R.string.cd_open_account),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Person,
+                        contentDescription = userDisplayName ?: stringResource(R.string.cd_open_account),
                     )
                 }
             }

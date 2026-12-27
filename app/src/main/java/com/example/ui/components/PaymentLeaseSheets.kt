@@ -400,8 +400,11 @@ fun RenewLeaseSheet(
                 Button(
                     onClick = {
                         val parsedRent = CurrencyFormat.parseToCents(rentText)
+                        val startDate = LedgerDate.fromEpochDay(alert.lease.leaseStartEpochDay)
                         if (parsedRent == null || parsedRent <= 0L) {
                             rentError = true
+                        } else if (newEndDate <= startDate) {
+                            newEndDate = startDate.plusMonths(12)
                         } else {
                             onConfirmRenewal(newEndDate.toEpochDay(), parsedRent)
                         }

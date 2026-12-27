@@ -84,7 +84,7 @@ fun PropertyDetailScreen(
     onBack: () -> Unit,
     onEditProperty: (PropertyEntity) -> Unit,
     onDeleteProperty: (PropertyEntity) -> Unit,
-    onAddUnit: (Long) -> Unit,
+    onAddUnit: (String) -> Unit,
     onEditUnit: (UnitEntity) -> Unit,
     onDeleteUnit: (UnitEntity) -> Unit,
     onAssignOrEditLease: (UnitWithLease) -> Unit,

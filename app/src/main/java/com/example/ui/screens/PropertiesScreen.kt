@@ -51,7 +51,7 @@ fun PropertiesScreen(
     uiState: RentLedgerUiState,
     onSearchQueryChange: (String) -> Unit,
     onAddProperty: () -> Unit,
-    onOpenProperty: (Long) -> Unit,
+    onOpenProperty: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isLoading) {

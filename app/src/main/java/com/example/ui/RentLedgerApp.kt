@@ -77,6 +77,7 @@ import com.example.domain.ExpiringLeaseAlert
 import com.example.domain.RentRollEntry
 import com.example.domain.UnitWithLease
 import com.example.domain.YearMonthKey
+import com.example.ui.components.AccountSheet
 import com.example.ui.components.ConfirmActionDialog
 import com.example.ui.components.PaymentReceiptDialog
 import com.example.ui.components.PropertyFormSheet
@@ -137,7 +138,7 @@ private val TopLevelDestinations = listOf(
 )
 
 private data class ReceiptDialogTarget(
-    val leaseId: Long,
+    val leaseId: String,
     val billingPeriod: YearMonthKey,
 )
 
@@ -150,6 +151,9 @@ private data class PaymentSheetRequest(
 @Composable
 fun RentLedgerApp(
     viewModel: RentLedgerViewModel,
+    userDisplayName: String?,
+    userEmail: String?,
+    userPhotoUrl: String?,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -164,10 +168,11 @@ fun RentLedgerApp(
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     // Modal state holders
+    var showAccountSheet by remember { mutableStateOf(false) }
     var showPropertySheet by remember { mutableStateOf(false) }
     var editingProperty by remember { mutableStateOf<PropertyEntity?>(null) }
 
-    var unitSheetPropertyId by remember { mutableStateOf<Long?>(null) }
+    var unitSheetPropertyId by remember { mutableStateOf<String?>(null) }
     var editingUnit by remember { mutableStateOf<UnitEntity?>(null) }
 
     var leaseSheetTarget by remember { mutableStateOf<UnitWithLease?>(null) }
@@ -235,6 +240,10 @@ fun RentLedgerApp(
                 composable(ROUTE_OVERVIEW) {
                     OverviewScreen(
                         uiState = uiState,
+                        userDisplayName = userDisplayName,
+                        userPhotoUrl = userPhotoUrl,
+                        onOpenAccount = { showAccountSheet = true },
+                        onRetrySync = viewModel::retrySync,
                         onPreviousMonth = viewModel::selectPreviousMonth,
                         onNextMonth = viewModel::selectNextMonth,
                         onAddProperty = {
@@ -308,9 +317,9 @@ fun RentLedgerApp(
 
                 composable(
                     route = ROUTE_PROPERTY_DETAIL,
-                    arguments = listOf(navArgument("propertyId") { type = NavType.LongType }),
+                    arguments = listOf(navArgument("propertyId") { type = NavType.StringType }),
                 ) { backStackEntry ->
-                    val propertyId = backStackEntry.arguments?.getLong("propertyId") ?: -1L
+                    val propertyId = backStackEntry.arguments?.getString("propertyId").orEmpty()
                     val summary = uiState.propertyById(propertyId)
                     PropertyDetailScreen(
                         summary = summary,
@@ -568,6 +577,17 @@ fun RentLedgerApp(
         )
     }
 
+    if (showAccountSheet) {
+        AccountSheet(
+            displayName = userDisplayName,
+            email = userEmail,
+            photoUrl = userPhotoUrl,
+            propertyCount = uiState.monthlySummary.totalProperties,
+            unitCount = uiState.monthlySummary.totalUnits,
+            onDismiss = { showAccountSheet = false },
+        )
+    }
+
     val activeLeaseTarget = leaseSheetTarget
     if (activeLeaseTarget != null) {
         TenantLeaseFormSheet(
@@ -577,6 +597,7 @@ fun RentLedgerApp(
             onSave = { tenantName, phone, email, startDay, endDay, notes ->
                 viewModel.saveTenantLease(
                     existing = activeLeaseTarget.activeLease,
+                    propertyId = activeLeaseTarget.unit.propertyId,
                     unitId = activeLeaseTarget.unit.id,
                     tenantName = tenantName,
                     phone = phone,
@@ -618,6 +639,7 @@ fun RentLedgerApp(
                 viewModel.renewLease(
                     leaseId = activeRenewTarget.lease.id,
                     unitId = activeRenewTarget.unit.id,
+                    leaseStartEpochDay = activeRenewTarget.lease.leaseStartEpochDay,
                     newEndEpochDay = newEndDay,
                     newMonthlyRentCents = newRentCents,
                 )

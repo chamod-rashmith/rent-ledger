@@ -8,7 +8,7 @@
     <string name="nav_alerts">Alerts</string>
 
     <!-- Overview Screen -->
-    <string name="overview_subtitle">Private Landlord Ledger</string>
+    <string name="overview_subtitle">Cloud Landlord Ledger</string>
     <string name="overview_collected_label">Collected</string>
     <string name="overview_expected_label">Expected</string>
     <string name="overview_remaining_label">Outstanding</string>
@@ -17,11 +17,32 @@
     <string name="overview_view_all_alerts">View all</string>
     <string name="overview_portfolio_title">Portfolio Summary</string>
     <string name="overview_view_properties">Manage</string>
-    <string name="overview_empty_title">Your ledger is ready</string>
-    <string name="overview_empty_body">Add your first rental property, define its units and tenant leases, and track monthly collections completely offline.</string>
+    <string name="overview_empty_title">Your cloud ledger is ready</string>
+    <string name="overview_empty_body">Add your first rental property, define its units and tenant leases, and keep every payment synced securely across your devices.</string>
     <string name="overview_add_first_property">Add First Property</string>
     <string name="overview_all_clear_title">All accounts in order</string>
     <string name="overview_all_clear_body">No overdue rent balances or leases expiring in the next 60 days.</string>
+
+    <!-- Authentication & Cloud Account -->
+    <string name="auth_welcome_title">Sign in to sync your rental ledger</string>
+    <string name="auth_welcome_body">Manage properties, units, tenant leases, and monthly rent receipts with automatic cloud backup tied privately to your Google account.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_signing_in">Signing in…</string>
+    <string name="auth_checking_session">Checking session…</string>
+    <string name="auth_feature_sync_title">Real-time cloud backup</string>
+    <string name="auth_feature_sync_body">Properties, leases, and receipts stay synced across phones and tablets.</string>
+    <string name="auth_feature_offline_title">Works offline automatically</string>
+    <string name="auth_feature_offline_body">Record payments even without signal; changes sync when back online.</string>
+    <string name="auth_feature_private_title">Private to your account</string>
+    <string name="auth_feature_private_body">Protected by per-user Firestore security rules tied to your Google identity.</string>
+    <string name="account_sheet_title">Landlord Account</string>
+    <string name="account_cloud_synced">Cloud Sync Active</string>
+    <string name="account_offline_ready">Offline cache enabled • Real-time Firestore sync</string>
+    <string name="account_sign_out">Sign Out</string>
+    <string name="account_signing_out">Signing out…</string>
+    <string name="cd_open_account">Open account and cloud sync settings</string>
+    <string name="sync_error_title">Sync interrupted</string>
+    <string name="action_retry">Retry</string>
 
     <!-- Properties Screen -->
     <string name="properties_title">Properties</string>
@@ -143,7 +164,7 @@
 
     <!-- Confirmations & Errors -->
     <string name="confirm_delete_property_title">Delete property?</string>
-    <string name="confirm_delete_property_body">This will permanently remove the property, its units, tenant leases, and payment history from this device.</string>
+    <string name="confirm_delete_property_body">This will permanently remove the property, its units, tenant leases, and payment history from your cloud ledger.</string>
     <string name="confirm_delete_unit_title">Delete unit?</string>
     <string name="confirm_delete_unit_body">This will permanently remove this unit, its leases, and associated payment receipts.</string>
     <string name="confirm_vacate_unit_title">Mark unit vacant?</string>

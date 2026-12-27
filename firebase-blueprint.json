@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "Property": {
+      "title": "Property",
+      "description": "A rental property owned by a landlord.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated landlord Firebase UID owning this property."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the property (1-120 characters)."
+        },
+        "address": {
+          "type": "string",
+          "description": "Street address of the property (0-240 characters)."
+        },
+        "propertyType": {
+          "type": "string",
+          "enum": ["APARTMENT", "HOUSE", "DUPLEX", "STUDIO", "COMMERCIAL"],
+          "description": "Category of the rental property."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional landlord notes about the property (0-1000 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and updates."
+        }
+      },
+      "required": ["userId", "name", "address", "propertyType", "notes", "createdAt", "updatedAt"]
+    },
+    "Unit": {
+      "title": "Unit",
+      "description": "An individual rentable unit within a landlord's property.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated landlord Firebase UID owning this unit."
+        },
+        "propertyId": {
+          "type": "string",
+          "description": "Parent property document ID."
+        },
+        "unitLabel": {
+          "type": "string",
+          "description": "Unit identifier such as Apt 2B or Ground Floor (1-80 characters)."
+        },
+        "monthlyRentCents": {
+          "type": "integer",
+          "description": "Monthly rent amount in cents (1 to 1,000,000,000)."
+        },
+        "dueDayOfMonth": {
+          "type": "integer",
+          "description": "Day of the month rent is due (1-31)."
+        },
+        "securityDepositCents": {
+          "type": "integer",
+          "description": "Security deposit held in cents (0 to 1,000,000,000)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes for the unit (0-1000 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and updates."
+        }
+      },
+      "required": ["userId", "propertyId", "unitLabel", "monthlyRentCents", "dueDayOfMonth", "securityDepositCents", "notes", "createdAt", "updatedAt"]
+    },
+    "TenantLease": {
+      "title": "TenantLease",
+      "description": "A tenant lease agreement associated with a rental unit.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated landlord Firebase UID owning this lease."
+        },
+        "propertyId": {
+          "type": "string",
+          "description": "Parent property document ID."
+        },
+        "unitId": {
+          "type": "string",
+          "description": "Parent unit document ID."
+        },
+        "tenantName": {
+          "type": "string",
+          "description": "Full name of the tenant (1-120 characters)."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Tenant phone number (0-40 characters)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Tenant email address (0-160 characters)."
+        },
+        "leaseStartEpochDay": {
+          "type": "integer",
+          "description": "Lease start date as UTC epoch day."
+        },
+        "leaseEndEpochDay": {
+          "type": "integer",
+          "description": "Lease end date as UTC epoch day (strictly greater than leaseStartEpochDay)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the lease is currently active (false when archived/vacated)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional lease notes (0-1000 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and updates."
+        }
+      },
+      "required": ["userId", "propertyId", "unitId", "tenantName", "phone", "email", "leaseStartEpochDay", "leaseEndEpochDay", "active", "notes", "createdAt", "updatedAt"]
+    },
+    "RentPayment": {
+      "title": "RentPayment",
+      "description": "An immutable rent payment receipt record for a billing period.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated landlord Firebase UID owning this payment receipt."
+        },
+        "propertyId": {
+          "type": "string",
+          "description": "Parent property document ID."
+        },
+        "unitId": {
+          "type": "string",
+          "description": "Parent unit document ID."
+        },
+        "leaseId": {
+          "type": "string",
+          "description": "Parent tenant lease document ID."
+        },
+        "billingYear": {
+          "type": "integer",
+          "description": "Billing period year (2000-2100)."
+        },
+        "billingMonth": {
+          "type": "integer",
+          "description": "Billing period month (1-12)."
+        },
+        "amountPaidCents": {
+          "type": "integer",
+          "description": "Amount paid in cents (1 to 1,000,000,000)."
+        },
+        "paidDateEpochDay": {
+          "type": "integer",
+          "description": "Date payment was received as UTC epoch day."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["BANK_TRANSFER", "CASH", "CHECK", "CARD", "MOBILE_PAY"],
+          "description": "Payment method used by the tenant."
+        },
+        "receiptNumber": {
+          "type": "string",
+          "description": "Formatted receipt identifier such as RL-202612-0001 (3-40 characters)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional payment reference or memo (0-500 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        }
+      },
+      "required": ["userId", "propertyId", "unitId", "leaseId", "billingYear", "billingMonth", "amountPaidCents", "paidDateEpochDay", "paymentMethod", "receiptNumber", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Landlord's private rental properties."
+    },
+    "/users/{userId}/units/{unitId}": {
+      "schema": { "$ref": "#/entities/Unit" },
+      "description": "Rental units belonging to the landlord's properties."
+    },
+    "/users/{userId}/leases/{leaseId}": {
+      "schema": { "$ref": "#/entities/TenantLease" },
+      "description": "Active and historical tenant leases for the landlord's units."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/RentPayment" },
+      "description": "Immutable rent payment receipts for the landlord's leases."
+    }
+  }
+}

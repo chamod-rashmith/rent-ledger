@@ -81,7 +81,12 @@ data class RentRollEntry(
     val daysUntilDue: Int,
 ) {
     val remainingCents: Long get() = (expectedCents - paidCents).coerceAtLeast(0L)
-    val latestPayment: RentPaymentEntity? get() = payments.maxByOrNull { it.createdAt }
+    val latestPayment: RentPaymentEntity?
+        get() = payments.maxWithOrNull(
+            compareBy<RentPaymentEntity> { it.paidDateEpochDay }
+                .thenBy { it.createdAt?.seconds ?: 0L }
+                .thenBy { it.createdAt?.nanoseconds ?: 0 }
+        )
 }
 
 data class OverdueRentAlert(

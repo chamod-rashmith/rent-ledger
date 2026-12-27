@@ -52,61 +52,75 @@ class RentLedgerDomainTest {
         val today = LedgerDate(2026, 12, 15)
         val period = YearMonthKey(2026, 12)
         val property = PropertyEntity(
-            id = 1L,
+            id = "prop_1",
+            userId = "user_1",
             name = "Maple Court",
             address = "120 Maple Ave",
             propertyType = PropertyType.APARTMENT.name,
         )
         val unitOverdue = UnitEntity(
-            id = 10L,
-            propertyId = 1L,
+            id = "unit_10",
+            userId = "user_1",
+            propertyId = "prop_1",
             unitLabel = "Apt 1A",
             monthlyRentCents = 120000L,
             dueDayOfMonth = 5,
         )
         val unitPartial = UnitEntity(
-            id = 11L,
-            propertyId = 1L,
+            id = "unit_11",
+            userId = "user_1",
+            propertyId = "prop_1",
             unitLabel = "Apt 2B",
             monthlyRentCents = 150000L,
             dueDayOfMonth = 20,
         )
         val unitPaid = UnitEntity(
-            id = 12L,
-            propertyId = 1L,
+            id = "unit_12",
+            userId = "user_1",
+            propertyId = "prop_1",
             unitLabel = "Apt 3C",
             monthlyRentCents = 100000L,
             dueDayOfMonth = 1,
         )
 
         val leaseOverdue = TenantLeaseEntity(
-            id = 100L,
-            unitId = 10L,
+            id = "lease_100",
+            userId = "user_1",
+            propertyId = "prop_1",
+            unitId = "unit_10",
             tenantName = "Alex Rivera",
             leaseStartEpochDay = LedgerDate(2026, 1, 1).toEpochDay(),
             leaseEndEpochDay = LedgerDate(2027, 1, 10).toEpochDay(), // 26 days remaining -> urgent alert
+            active = true,
         )
         val leasePartial = TenantLeaseEntity(
-            id = 101L,
-            unitId = 11L,
+            id = "lease_101",
+            userId = "user_1",
+            propertyId = "prop_1",
+            unitId = "unit_11",
             tenantName = "Sam Patel",
             leaseStartEpochDay = LedgerDate(2026, 6, 1).toEpochDay(),
             leaseEndEpochDay = LedgerDate(2027, 5, 31).toEpochDay(),
+            active = true,
         )
         val leasePaid = TenantLeaseEntity(
-            id = 102L,
-            unitId = 12L,
+            id = "lease_102",
+            userId = "user_1",
+            propertyId = "prop_1",
+            unitId = "unit_12",
             tenantName = "Jordan Kim",
             leaseStartEpochDay = LedgerDate(2026, 3, 1).toEpochDay(),
             leaseEndEpochDay = LedgerDate(2027, 2, 28).toEpochDay(),
+            active = true,
         )
 
         val payments = listOf(
             RentPaymentEntity(
-                id = 1L,
-                leaseId = 101L,
-                unitId = 11L,
-                propertyId = 1L,
+                id = "pay_1",
+                userId = "user_1",
+                propertyId = "prop_1",
+                unitId = "unit_11",
+                leaseId = "lease_101",
                 billingYear = 2026,
                 billingMonth = 12,
                 amountPaidCents = 75000L,
@@ -115,10 +129,11 @@ class RentLedgerDomainTest {
                 receiptNumber = "RL-202612-0001",
             ),
             RentPaymentEntity(
-                id = 2L,
-                leaseId = 102L,
-                unitId = 12L,
-                propertyId = 1L,
+                id = "pay_2",
+                userId = "user_1",
+                propertyId = "prop_1",
+                unitId = "unit_12",
+                leaseId = "lease_102",
                 billingYear = 2026,
                 billingMonth = 12,
                 amountPaidCents = 100000L,
@@ -145,16 +160,16 @@ class RentLedgerDomainTest {
         val roll = RentLedgerRepository.computeRentRoll(snapshot, period, today)
         val byLease = roll.associateBy { it.lease.id }
 
-        assertEquals(RentStatus.OVERDUE, byLease[100L]?.status)
-        assertEquals(10, byLease[100L]?.daysOverdue)
-        assertEquals(RentStatus.PARTIAL, byLease[101L]?.status)
-        assertEquals(75000L, byLease[101L]?.remainingCents)
-        assertEquals(RentStatus.PAID, byLease[102L]?.status)
-        assertEquals(0L, byLease[102L]?.remainingCents)
+        assertEquals(RentStatus.OVERDUE, byLease["lease_100"]?.status)
+        assertEquals(10, byLease["lease_100"]?.daysOverdue)
+        assertEquals(RentStatus.PARTIAL, byLease["lease_101"]?.status)
+        assertEquals(75000L, byLease["lease_101"]?.remainingCents)
+        assertEquals(RentStatus.PAID, byLease["lease_102"]?.status)
+        assertEquals(0L, byLease["lease_102"]?.remainingCents)
 
         val expiringAlerts = RentLedgerRepository.computeExpiringLeaseAlerts(snapshot, today)
         assertEquals(1, expiringAlerts.size)
-        assertEquals(100L, expiringAlerts.first().lease.id)
+        assertEquals("lease_100", expiringAlerts.first().lease.id)
         assertTrue(expiringAlerts.first().isUrgent)
         assertEquals(26, expiringAlerts.first().daysRemaining)
     }

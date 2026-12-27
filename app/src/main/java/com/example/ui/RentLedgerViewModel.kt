@@ -20,13 +20,20 @@ import com.example.domain.RentRollEntry
 import com.example.domain.RentRollFilter
 import com.example.domain.RentStatus
 import com.example.domain.YearMonthKey
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,13 +41,20 @@ sealed interface LedgerUiEvent {
     data class ShowMessage(val message: String) : LedgerUiEvent
     data class PaymentRecorded(
         val receiptNumber: String,
-        val leaseId: Long,
+        val leaseId: String,
         val billingPeriod: YearMonthKey,
     ) : LedgerUiEvent
 }
 
+private sealed interface LedgerStreamState {
+    data object Loading : LedgerStreamState
+    data class Ready(val snapshot: LedgerSnapshot) : LedgerStreamState
+    data class Error(val message: String) : LedgerStreamState
+}
+
 data class RentLedgerUiState(
     val isLoading: Boolean = true,
+    val errorMessage: String? = null,
     val selectedPeriod: YearMonthKey = YearMonthKey.current(),
     val selectedFilter: RentRollFilter = RentRollFilter.ALL,
     val propertySearchQuery: String = "",
@@ -65,10 +79,10 @@ data class RentLedgerUiState(
 ) {
     val totalAlertCount: Int get() = overdueAlerts.size + expiringLeaseAlerts.size
 
-    fun propertyById(propertyId: Long): PropertySummary? =
+    fun propertyById(propertyId: String): PropertySummary? =
         properties.firstOrNull { it.property.id == propertyId }
 
-    fun findRentRollEntry(leaseId: Long, period: YearMonthKey): RentRollEntry? {
+    fun findRentRollEntry(leaseId: String, period: YearMonthKey): RentRollEntry? {
         if (period == selectedPeriod) {
             rentRollAll.firstOrNull { it.lease.id == leaseId }?.let { return it }
         }
@@ -78,10 +92,13 @@ data class RentLedgerUiState(
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RentLedgerViewModel(
+    private val userId: String,
     private val repository: RentLedgerRepository,
 ) : ViewModel() {
 
+    private val retryTrigger = MutableStateFlow(0)
     private val selectedPeriod = MutableStateFlow(YearMonthKey.current())
     private val selectedFilter = MutableStateFlow(RentRollFilter.ALL)
     private val searchQuery = MutableStateFlow("")
@@ -89,58 +106,97 @@ class RentLedgerViewModel(
     private val _events = MutableSharedFlow<LedgerUiEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<LedgerUiEvent> = _events.asSharedFlow()
 
+    private val streamState = retryTrigger.flatMapLatest {
+        repository.observeLedgerSnapshot(userId)
+            .map<LedgerSnapshot, LedgerStreamState> { LedgerStreamState.Ready(it) }
+            .onStart { emit(LedgerStreamState.Loading) }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                val rootError = firestoreError ?: error
+                emit(LedgerStreamState.Error(rootError.message ?: "Unable to sync your rental ledger"))
+            }
+    }
+
     val uiState: StateFlow<RentLedgerUiState> = combine(
-        repository.ledgerSnapshot,
+        streamState,
         selectedPeriod,
         selectedFilter,
         searchQuery,
-    ) { snapshot: LedgerSnapshot, period: YearMonthKey, filter: RentRollFilter, query: String ->
-        val today = LedgerDate.today()
-        val rentRollAll = RentLedgerRepository.computeRentRoll(snapshot, period, today)
-        val filteredRoll = when (filter) {
-            RentRollFilter.ALL -> rentRollAll
-            RentRollFilter.OVERDUE -> rentRollAll.filter { it.status == RentStatus.OVERDUE }
-            RentRollFilter.UNPAID -> rentRollAll.filter {
-                it.status == RentStatus.OVERDUE || it.status == RentStatus.DUE_SOON || it.status == RentStatus.UPCOMING
-            }
-            RentRollFilter.PARTIAL -> rentRollAll.filter { it.status == RentStatus.PARTIAL }
-            RentRollFilter.PAID -> rentRollAll.filter { it.status == RentStatus.PAID }
-        }
-        val trimmedQuery = query.trim().lowercase()
-        val filteredProps = if (trimmedQuery.isEmpty()) {
-            snapshot.properties
-        } else {
-            snapshot.properties.filter { summary ->
-                summary.property.name.lowercase().contains(trimmedQuery) ||
-                    summary.property.address.lowercase().contains(trimmedQuery) ||
-                    summary.units.any {
-                        it.unit.unitLabel.lowercase().contains(trimmedQuery) ||
-                            (it.activeLease?.tenantName?.lowercase()?.contains(trimmedQuery) == true)
+    ) { stream: LedgerStreamState, period: YearMonthKey, filter: RentRollFilter, query: String ->
+        when (stream) {
+            is LedgerStreamState.Loading -> RentLedgerUiState(
+                isLoading = true,
+                selectedPeriod = period,
+                selectedFilter = filter,
+                propertySearchQuery = query,
+            )
+            is LedgerStreamState.Error -> RentLedgerUiState(
+                isLoading = false,
+                errorMessage = stream.message,
+                selectedPeriod = period,
+                selectedFilter = filter,
+                propertySearchQuery = query,
+            )
+            is LedgerStreamState.Ready -> {
+                val snapshot = stream.snapshot
+                val today = LedgerDate.today()
+                val rentRollAll = RentLedgerRepository.computeRentRoll(snapshot, period, today)
+                val filteredRoll = when (filter) {
+                    RentRollFilter.ALL -> rentRollAll
+                    RentRollFilter.OVERDUE -> rentRollAll.filter { it.status == RentStatus.OVERDUE }
+                    RentRollFilter.UNPAID -> rentRollAll.filter {
+                        it.status == RentStatus.OVERDUE ||
+                            it.status == RentStatus.DUE_SOON ||
+                            it.status == RentStatus.UPCOMING
                     }
+                    RentRollFilter.PARTIAL -> rentRollAll.filter { it.status == RentStatus.PARTIAL }
+                    RentRollFilter.PAID -> rentRollAll.filter { it.status == RentStatus.PAID }
+                }
+                val trimmedQuery = query.trim().lowercase()
+                val filteredProps = if (trimmedQuery.isEmpty()) {
+                    snapshot.properties
+                } else {
+                    snapshot.properties.filter { summary ->
+                        summary.property.name.lowercase().contains(trimmedQuery) ||
+                            summary.property.address.lowercase().contains(trimmedQuery) ||
+                            summary.units.any {
+                                it.unit.unitLabel.lowercase().contains(trimmedQuery) ||
+                                    (it.activeLease?.tenantName?.lowercase()?.contains(trimmedQuery) == true)
+                            }
+                    }
+                }
+                val summary = RentLedgerRepository.computeSummary(snapshot, rentRollAll, period)
+                val overdueAlerts = RentLedgerRepository.computeOverdueAndDueSoonAlerts(snapshot, today)
+                val expiringLeases = RentLedgerRepository.computeExpiringLeaseAlerts(snapshot, today)
+
+                RentLedgerUiState(
+                    isLoading = false,
+                    errorMessage = null,
+                    selectedPeriod = period,
+                    selectedFilter = filter,
+                    propertySearchQuery = query,
+                    properties = snapshot.properties,
+                    filteredProperties = filteredProps,
+                    rentRollAll = rentRollAll,
+                    rentRollFiltered = filteredRoll,
+                    monthlySummary = summary,
+                    overdueAlerts = overdueAlerts,
+                    expiringLeaseAlerts = expiringLeases,
+                )
             }
         }
-        val summary = RentLedgerRepository.computeSummary(snapshot, rentRollAll, period)
-        val overdueAlerts = RentLedgerRepository.computeOverdueAndDueSoonAlerts(snapshot, today)
-        val expiringLeases = RentLedgerRepository.computeExpiringLeaseAlerts(snapshot, today)
-
-        RentLedgerUiState(
-            isLoading = false,
-            selectedPeriod = period,
-            selectedFilter = filter,
-            propertySearchQuery = query,
-            properties = snapshot.properties,
-            filteredProperties = filteredProps,
-            rentRollAll = rentRollAll,
-            rentRollFiltered = filteredRoll,
-            monthlySummary = summary,
-            overdueAlerts = overdueAlerts,
-            expiringLeaseAlerts = expiringLeases,
-        )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.WhileSubscribed(5000L),
         initialValue = RentLedgerUiState(isLoading = true),
     )
+
+    fun retrySync() {
+        retryTrigger.value += 1
+    }
 
     fun selectPreviousMonth() {
         selectedPeriod.value = selectedPeriod.value.previous()
@@ -176,21 +232,29 @@ class RentLedgerViewModel(
                 address = address,
                 propertyType = propertyType,
                 notes = notes,
-            )
-            _events.emit(LedgerUiEvent.ShowMessage("Property saved"))
+            ).onSuccess {
+                _events.emit(LedgerUiEvent.ShowMessage("Property saved"))
+            }.onFailure { err ->
+                _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to save property"))
+            }
         }
     }
 
-    fun deleteProperty(propertyId: Long) {
+    fun deleteProperty(propertyId: String) {
         viewModelScope.launch {
             repository.deleteProperty(propertyId)
-            _events.emit(LedgerUiEvent.ShowMessage("Property deleted"))
+                .onSuccess {
+                    _events.emit(LedgerUiEvent.ShowMessage("Property deleted"))
+                }
+                .onFailure { err ->
+                    _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to delete property"))
+                }
         }
     }
 
     fun saveUnit(
         existing: UnitEntity?,
-        propertyId: Long,
+        propertyId: String,
         unitLabel: String,
         monthlyRentCents: Long,
         dueDayOfMonth: Int,
@@ -206,21 +270,30 @@ class RentLedgerViewModel(
                 dueDayOfMonth = dueDayOfMonth,
                 securityDepositCents = securityDepositCents,
                 notes = notes,
-            )
-            _events.emit(LedgerUiEvent.ShowMessage("Unit saved"))
+            ).onSuccess {
+                _events.emit(LedgerUiEvent.ShowMessage("Unit saved"))
+            }.onFailure { err ->
+                _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to save unit"))
+            }
         }
     }
 
-    fun deleteUnit(unitId: Long) {
+    fun deleteUnit(unitId: String) {
         viewModelScope.launch {
             repository.deleteUnit(unitId)
-            _events.emit(LedgerUiEvent.ShowMessage("Unit deleted"))
+                .onSuccess {
+                    _events.emit(LedgerUiEvent.ShowMessage("Unit deleted"))
+                }
+                .onFailure { err ->
+                    _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to delete unit"))
+                }
         }
     }
 
     fun saveTenantLease(
         existing: TenantLeaseEntity?,
-        unitId: Long,
+        propertyId: String,
+        unitId: String,
         tenantName: String,
         phone: String,
         email: String,
@@ -231,6 +304,7 @@ class RentLedgerViewModel(
         viewModelScope.launch {
             repository.saveActiveLease(
                 existingLeaseId = existing?.id,
+                propertyId = propertyId,
                 unitId = unitId,
                 tenantName = tenantName,
                 phone = phone,
@@ -238,21 +312,30 @@ class RentLedgerViewModel(
                 leaseStartEpochDay = leaseStartEpochDay,
                 leaseEndEpochDay = leaseEndEpochDay,
                 notes = notes,
-            )
-            _events.emit(LedgerUiEvent.ShowMessage("Tenant lease saved"))
+            ).onSuccess {
+                _events.emit(LedgerUiEvent.ShowMessage("Tenant lease saved"))
+            }.onFailure { err ->
+                _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to save lease"))
+            }
         }
     }
 
-    fun vacateUnit(unitId: Long) {
+    fun vacateUnit(unitId: String) {
         viewModelScope.launch {
             repository.vacateUnit(unitId)
-            _events.emit(LedgerUiEvent.ShowMessage("Unit marked vacant"))
+                .onSuccess {
+                    _events.emit(LedgerUiEvent.ShowMessage("Unit marked vacant"))
+                }
+                .onFailure { err ->
+                    _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to vacate unit"))
+                }
         }
     }
 
     fun renewLease(
-        leaseId: Long,
-        unitId: Long,
+        leaseId: String,
+        unitId: String,
+        leaseStartEpochDay: Long,
         newEndEpochDay: Long,
         newMonthlyRentCents: Long?,
     ) {
@@ -260,10 +343,14 @@ class RentLedgerViewModel(
             repository.renewLease(
                 leaseId = leaseId,
                 unitId = unitId,
+                leaseStartEpochDay = leaseStartEpochDay,
                 newEndEpochDay = newEndEpochDay,
                 newMonthlyRentCents = newMonthlyRentCents,
-            )
-            _events.emit(LedgerUiEvent.ShowMessage("Lease renewed"))
+            ).onSuccess {
+                _events.emit(LedgerUiEvent.ShowMessage("Lease renewed"))
+            }.onFailure { err ->
+                _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to renew lease"))
+            }
         }
     }
 
@@ -275,7 +362,7 @@ class RentLedgerViewModel(
         note: String,
     ) {
         viewModelScope.launch {
-            val saved = repository.recordPayment(
+            repository.recordPayment(
                 leaseId = entry.lease.id,
                 unitId = entry.unit.id,
                 propertyId = entry.property.id,
@@ -284,30 +371,41 @@ class RentLedgerViewModel(
                 paidDateEpochDay = paidDateEpochDay,
                 paymentMethod = paymentMethod,
                 note = note,
-            )
-            _events.emit(
-                LedgerUiEvent.PaymentRecorded(
-                    receiptNumber = saved.receiptNumber,
-                    leaseId = entry.lease.id,
-                    billingPeriod = entry.billingPeriod,
+            ).onSuccess { saved ->
+                _events.emit(
+                    LedgerUiEvent.PaymentRecorded(
+                        receiptNumber = saved.receiptNumber,
+                        leaseId = entry.lease.id,
+                        billingPeriod = entry.billingPeriod,
+                    )
                 )
-            )
+            }.onFailure { err ->
+                _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to record payment"))
+            }
         }
     }
 
     fun deletePayment(payment: RentPaymentEntity) {
         viewModelScope.launch {
             repository.deletePayment(payment.id)
-            _events.emit(LedgerUiEvent.ShowMessage("Payment entry removed"))
+                .onSuccess {
+                    _events.emit(LedgerUiEvent.ShowMessage("Payment entry removed"))
+                }
+                .onFailure { err ->
+                    _events.emit(LedgerUiEvent.ShowMessage(err.localizedMessage ?: "Failed to remove payment"))
+                }
         }
     }
 
     companion object {
-        fun factory(repository: RentLedgerRepository): ViewModelProvider.Factory =
+        fun factory(
+            userId: String,
+            repository: RentLedgerRepository,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return RentLedgerViewModel(repository) as T
+                    return RentLedgerViewModel(userId, repository) as T
                 }
             }
     }

@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,9 +18,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -56,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +74,7 @@ import com.example.domain.LedgerDate
 import com.example.domain.PropertySummary
 import com.example.domain.PropertyType
 import com.example.domain.UnitWithLease
+import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
 import com.example.ui.components.StatusPill
@@ -81,6 +87,7 @@ import com.example.ui.theme.LedgerNumberSmallStyle
 @Composable
 fun PropertyDetailScreen(
     summary: PropertySummary?,
+    showBackButton: Boolean = true,
     onBack: () -> Unit,
     onEditProperty: (PropertyEntity) -> Unit,
     onDeleteProperty: (PropertyEntity) -> Unit,
@@ -90,10 +97,17 @@ fun PropertyDetailScreen(
     onAssignOrEditLease: (UnitWithLease) -> Unit,
     onVacateUnit: (UnitWithLease) -> Unit,
     onContactUnavailable: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
     if (summary == null) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
                 text = stringResource(R.string.properties_no_results),
                 style = MaterialTheme.typography.bodyLarge,
@@ -102,16 +116,24 @@ fun PropertyDetailScreen(
         return
     }
 
+    val adaptive = LocalAdaptiveLayoutInfo.current
+    val layoutDirection = LocalLayoutDirection.current
     val property = summary.property
     var toolbarExpanded by rememberSaveable { mutableStateOf(true) }
+    val horizontalPad = if (showBackButton) adaptive.horizontalPadding else 20.dp
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),
+                modifier = Modifier.padding(
+                    top = contentPadding.calculateTopPadding(),
+                    start = if (showBackButton) contentPadding.calculateStartPadding(layoutDirection) else 0.dp,
+                    end = contentPadding.calculateEndPadding(layoutDirection),
+                ),
                 title = {
                     Text(
                         text = property.name,
@@ -121,20 +143,22 @@ fun PropertyDetailScreen(
                     )
                 },
                 navigationIcon = {
-                    FilledTonalIconButton(
-                        onClick = onBack,
-                        shapes = IconButtonDefaults.shapes(),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
-                        modifier = Modifier
-                            .padding(start = 6.dp)
-                            .testTag("property_detail_back_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.property_detail_back),
-                        )
+                    if (showBackButton) {
+                        FilledTonalIconButton(
+                            onClick = onBack,
+                            shapes = IconButtonDefaults.shapes(),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .testTag("property_detail_back_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.property_detail_back),
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -144,34 +168,30 @@ fun PropertyDetailScreen(
             )
         },
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            LazyColumn(
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 320.dp),
                 modifier = Modifier
                     .fillMaxSize()
+                    .consumeWindowInsets(contentPadding)
                     .floatingToolbarVerticalNestedScroll(
                         expanded = toolbarExpanded,
                         onExpand = { toolbarExpanded = true },
                         onCollapse = { toolbarExpanded = false },
                     ),
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = 112.dp,
+                    start = (if (showBackButton) contentPadding.calculateStartPadding(layoutDirection) else 0.dp) + horizontalPad,
+                    end = contentPadding.calculateEndPadding(layoutDirection) + horizontalPad,
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 112.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+                verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
             ) {
-                item(key = "property_meta") {
+                item(key = "property_meta", span = { GridItemSpan(maxLineSpan) }) {
                     LedgerCard(
                         shape = MaterialTheme.shapes.large,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -252,22 +272,16 @@ fun PropertyDetailScreen(
                     }
                 }
 
-                item(key = "units_header") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.property_detail_units_header),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                item(key = "units_header", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = stringResource(R.string.property_detail_units_header),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
 
                 if (summary.units.isEmpty()) {
-                    item(key = "empty_units") {
+                    item(key = "empty_units", span = { GridItemSpan(maxLineSpan) }) {
                         IllustratedEmptyState(
                             title = stringResource(R.string.property_detail_empty_units_title),
                             body = stringResource(R.string.property_detail_empty_units_body),
@@ -287,15 +301,13 @@ fun PropertyDetailScreen(
                             onAssignOrEditLease = { onAssignOrEditLease(unitWithLease) },
                             onVacateUnit = { onVacateUnit(unitWithLease) },
                             onContactUnavailable = onContactUnavailable,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 760.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
             }
 
-            // Expressive Floating Action Toolbar anchored at bottom center
+            // Expressive Floating Action Toolbar anchored above system navigation bar
             HorizontalFloatingToolbar(
                 expanded = toolbarExpanded,
                 colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
@@ -304,6 +316,7 @@ fun PropertyDetailScreen(
                 ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .padding(bottom = contentPadding.calculateBottomPadding())
                     .offset(y = -FloatingToolbarDefaults.ScreenOffset)
                     .zIndex(1f)
                     .testTag("property_detail_floating_toolbar"),

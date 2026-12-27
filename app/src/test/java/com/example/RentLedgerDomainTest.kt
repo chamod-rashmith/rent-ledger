@@ -18,8 +18,14 @@ import com.example.domain.PropertyType
 import com.example.domain.RentStatus
 import com.example.domain.UnitWithLease
 import com.example.domain.YearMonthKey
+import androidx.compose.ui.unit.dp
+import com.example.ui.adaptive.AdaptiveLayoutInfo
+import com.example.ui.adaptive.AdaptiveNavType
+import com.example.ui.adaptive.HeightSizeClass
+import com.example.ui.adaptive.WidthSizeClass
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -465,5 +471,47 @@ class RentLedgerDomainTest {
         assertTrue(analyticsTxt.content.contains("FINANCIAL ANALYTICS REPORT"))
         assertTrue(analyticsTxt.content.contains("MONTHLY COLLECTION & OCCUPANCY TRENDS"))
         assertTrue(analyticsTxt.content.contains("Bank Transfer"))
+    }
+
+    @Test
+    fun adaptiveLayoutInfo_resolvesBreakpointsNavAndListDetailAcrossFormFactors() {
+        // Portrait phone (Compact width, Medium height) -> Bottom bar, single pane
+        val compactPhone = AdaptiveLayoutInfo.fromDimensions(widthDp = 412.dp, heightDp = 892.dp)
+        assertEquals(WidthSizeClass.COMPACT, compactPhone.widthClass)
+        assertEquals(HeightSizeClass.MEDIUM, compactPhone.heightClass)
+        assertEquals(AdaptiveNavType.BOTTOM_BAR, compactPhone.navType)
+        assertFalse(compactPhone.supportsListDetail)
+        assertFalse(compactPhone.supportsTwoColumnBento)
+
+        // Landscape phone (Expanded width, Compact height) -> Rail, NO list-detail due to compact height
+        val landscapePhone = AdaptiveLayoutInfo.fromDimensions(widthDp = 892.dp, heightDp = 412.dp)
+        assertEquals(WidthSizeClass.EXPANDED, landscapePhone.widthClass)
+        assertEquals(HeightSizeClass.COMPACT, landscapePhone.heightClass)
+        assertEquals(AdaptiveNavType.RAIL, landscapePhone.navType)
+        assertFalse(landscapePhone.supportsListDetail)
+        assertTrue(landscapePhone.supportsTwoColumnBento)
+
+        // Unfolded foldable / portrait tablet (Medium width, Expanded height) -> Rail
+        val mediumTablet = AdaptiveLayoutInfo.fromDimensions(widthDp = 700.dp, heightDp = 960.dp)
+        assertEquals(WidthSizeClass.MEDIUM, mediumTablet.widthClass)
+        assertEquals(HeightSizeClass.EXPANDED, mediumTablet.heightClass)
+        assertEquals(AdaptiveNavType.RAIL, mediumTablet.navType)
+        assertFalse(mediumTablet.supportsListDetail)
+
+        // Landscape tablet (Expanded width, Medium height) -> Rail + List-Detail + Bento
+        val expandedTablet = AdaptiveLayoutInfo.fromDimensions(widthDp = 1024.dp, heightDp = 768.dp)
+        assertEquals(WidthSizeClass.EXPANDED, expandedTablet.widthClass)
+        assertEquals(HeightSizeClass.MEDIUM, expandedTablet.heightClass)
+        assertEquals(AdaptiveNavType.RAIL, expandedTablet.navType)
+        assertTrue(expandedTablet.supportsListDetail)
+        assertTrue(expandedTablet.supportsTwoColumnBento)
+
+        // Large desktop / ChromeOS window -> Permanent drawer + List-Detail + Bento
+        val desktopWindow = AdaptiveLayoutInfo.fromDimensions(widthDp = 1360.dp, heightDp = 900.dp)
+        assertEquals(WidthSizeClass.LARGE, desktopWindow.widthClass)
+        assertEquals(HeightSizeClass.EXPANDED, desktopWindow.heightClass)
+        assertEquals(AdaptiveNavType.PERMANENT_DRAWER, desktopWindow.navType)
+        assertTrue(desktopWindow.supportsListDetail)
+        assertTrue(desktopWindow.supportsTwoColumnBento)
     }
 }

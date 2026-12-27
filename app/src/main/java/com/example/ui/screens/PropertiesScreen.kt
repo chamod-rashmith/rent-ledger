@@ -6,15 +6,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apartment
@@ -40,6 +42,9 @@ import com.example.domain.CurrencyFormat
 import com.example.domain.PropertySummary
 import com.example.domain.PropertyType
 import com.example.ui.RentLedgerUiState
+import com.example.ui.adaptive.AdaptiveNavType
+import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
+import com.example.ui.adaptive.addContentPadding
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
@@ -52,30 +57,39 @@ fun PropertiesScreen(
     onSearchQueryChange: (String) -> Unit,
     onAddProperty: () -> Unit,
     onOpenProperty: (String) -> Unit,
+    selectedPropertyId: String? = null,
+    isListDetailMaster: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isLoading) {
-        ExpressiveLoadingState(modifier = modifier)
+        ExpressiveLoadingState(
+            modifier = modifier
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
+        )
         return
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+    val adaptive = LocalAdaptiveLayoutInfo.current
+    val horizontalPad = if (isListDetailMaster) 16.dp else adaptive.horizontalPadding
+    val bottomExtraPadding = if (adaptive.navType == AdaptiveNavType.BOTTOM_BAR) 112.dp else 32.dp
+
+    LazyVerticalGrid(
+        columns = if (isListDetailMaster) GridCells.Fixed(1) else GridCells.Adaptive(minSize = 320.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .consumeWindowInsets(contentPadding),
+        contentPadding = contentPadding.addContentPadding(
+            horizontal = horizontalPad,
             top = 16.dp,
-            bottom = 112.dp,
+            bottom = bottomExtraPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+        verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
     ) {
-        item(key = "header") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 760.dp),
-            ) {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.properties_title),
                     style = MaterialTheme.typography.headlineMedium,
@@ -124,7 +138,7 @@ fun PropertiesScreen(
         }
 
         if (uiState.properties.isEmpty()) {
-            item(key = "empty") {
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 IllustratedEmptyState(
                     title = stringResource(R.string.properties_empty_title),
                     body = stringResource(R.string.properties_empty_body),
@@ -134,7 +148,7 @@ fun PropertiesScreen(
                 )
             }
         } else if (uiState.filteredProperties.isEmpty()) {
-            item(key = "no_matches") {
+            item(key = "no_matches", span = { GridItemSpan(maxLineSpan) }) {
                 IllustratedEmptyState(
                     title = stringResource(R.string.properties_no_results),
                     body = stringResource(R.string.properties_search_hint),
@@ -143,12 +157,12 @@ fun PropertiesScreen(
             }
         } else {
             items(uiState.filteredProperties, key = { it.property.id }) { summary ->
+                val isSelected = isListDetailMaster && summary.property.id == selectedPropertyId
                 PropertyPortfolioCard(
                     summary = summary,
+                    selected = isSelected,
                     onClick = { onOpenProperty(summary.property.id) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 760.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -158,6 +172,7 @@ fun PropertiesScreen(
 @Composable
 private fun PropertyPortfolioCard(
     summary: PropertySummary,
+    selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -165,6 +180,16 @@ private fun PropertyPortfolioCard(
     LedgerCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
+        containerColor = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        borderColor = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
         modifier = modifier.testTag("property_card_${summary.property.id}"),
     ) {
         Row(

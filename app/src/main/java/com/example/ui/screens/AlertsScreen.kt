@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,9 +15,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.EventBusy
@@ -60,6 +62,9 @@ import com.example.domain.ExpiringLeaseAlert
 import com.example.domain.OverdueRentAlert
 import com.example.domain.RentRollEntry
 import com.example.ui.RentLedgerUiState
+import com.example.ui.adaptive.AdaptiveNavType
+import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
+import com.example.ui.adaptive.addContentPadding
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
@@ -75,40 +80,44 @@ fun AlertsScreen(
     onRecordPayment: (RentRollEntry, Long?) -> Unit,
     onRenewLease: (ExpiringLeaseAlert) -> Unit,
     onContactUnavailable: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isLoading) {
-        ExpressiveLoadingState(modifier = modifier)
+        ExpressiveLoadingState(
+            modifier = modifier
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
+        )
         return
     }
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+    val adaptive = LocalAdaptiveLayoutInfo.current
+    val bottomExtraPadding = if (adaptive.navType == AdaptiveNavType.BOTTOM_BAR) 112.dp else 32.dp
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 340.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .consumeWindowInsets(contentPadding),
+        contentPadding = contentPadding.addContentPadding(
+            horizontal = adaptive.horizontalPadding,
             top = 16.dp,
-            bottom = 112.dp,
+            bottom = bottomExtraPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+        verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
     ) {
-        item(key = "title") {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 760.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.alerts_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+        item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                text = stringResource(R.string.alerts_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
 
         if (uiState.totalAlertCount == 0) {
-            item(key = "empty_alerts") {
+            item(key = "empty_alerts", span = { GridItemSpan(maxLineSpan) }) {
                 IllustratedEmptyState(
                     title = stringResource(R.string.alerts_empty_title),
                     body = stringResource(R.string.alerts_empty_body),
@@ -116,18 +125,12 @@ fun AlertsScreen(
             }
         } else {
             if (uiState.overdueAlerts.isNotEmpty()) {
-                item(key = "overdue_header") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp),
-                    ) {
-                        Text(
-                            text = "${stringResource(R.string.alerts_overdue_section)} (${uiState.overdueAlerts.size})",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                item(key = "overdue_header", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = "${stringResource(R.string.alerts_overdue_section)} (${uiState.overdueAlerts.size})",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
                 items(
                     uiState.overdueAlerts,
@@ -137,19 +140,16 @@ fun AlertsScreen(
                         alert = alert,
                         onRecordPayment = { amount -> onRecordPayment(alert.entry, amount) },
                         onContactUnavailable = onContactUnavailable,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
 
             if (uiState.expiringLeaseAlerts.isNotEmpty()) {
-                item(key = "lease_header") {
+                item(key = "lease_header", span = { GridItemSpan(maxLineSpan) }) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 760.dp)
                             .padding(top = if (uiState.overdueAlerts.isNotEmpty()) 6.dp else 0.dp),
                     ) {
                         Text(
@@ -167,9 +167,7 @@ fun AlertsScreen(
                         alert = alert,
                         onRenewLease = { onRenewLease(alert) },
                         onContactUnavailable = onContactUnavailable,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

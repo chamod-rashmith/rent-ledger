@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,17 +16,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PieChart
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -64,6 +66,9 @@ import com.example.domain.RentRollEntry
 import com.example.domain.RentRollFilter
 import com.example.domain.RentStatus
 import com.example.ui.RentLedgerUiState
+import com.example.ui.adaptive.AdaptiveNavType
+import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
+import com.example.ui.adaptive.addContentPadding
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
@@ -86,32 +91,37 @@ fun RentRollScreen(
     onOpenProperties: () -> Unit,
     onExportLedger: () -> Unit,
     onContactUnavailable: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isLoading) {
-        ExpressiveLoadingState(modifier = modifier)
+        ExpressiveLoadingState(
+            modifier = modifier
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
+        )
         return
     }
 
+    val adaptive = LocalAdaptiveLayoutInfo.current
     val summary = uiState.monthlySummary
+    val bottomExtraPadding = if (adaptive.navType == AdaptiveNavType.BOTTOM_BAR) 112.dp else 32.dp
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 340.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .consumeWindowInsets(contentPadding),
+        contentPadding = contentPadding.addContentPadding(
+            horizontal = adaptive.horizontalPadding,
             top = 16.dp,
-            bottom = 112.dp,
+            bottom = bottomExtraPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+        verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
     ) {
-        item(key = "header") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 760.dp),
-            ) {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -262,7 +272,7 @@ fun RentRollScreen(
         }
 
         if (uiState.rentRollAll.isEmpty()) {
-            item(key = "empty_rent_roll") {
+            item(key = "empty_rent_roll", span = { GridItemSpan(maxLineSpan) }) {
                 IllustratedEmptyState(
                     title = stringResource(R.string.rent_roll_empty_title),
                     body = stringResource(R.string.rent_roll_empty_body),
@@ -272,7 +282,7 @@ fun RentRollScreen(
                 )
             }
         } else if (uiState.rentRollFiltered.isEmpty()) {
-            item(key = "empty_filter") {
+            item(key = "empty_filter", span = { GridItemSpan(maxLineSpan) }) {
                 IllustratedEmptyState(
                     title = stringResource(R.string.rent_roll_filter_empty),
                     body = uiState.selectedPeriod.formatFull(),
@@ -286,9 +296,7 @@ fun RentRollScreen(
                     onRecordPayment = { amount -> onRecordPayment(entry, amount) },
                     onOpenReceipt = { onOpenReceipt(entry) },
                     onContactUnavailable = onContactUnavailable,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 760.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -499,7 +507,7 @@ private fun RentRollRowCard(
                         .testTag("rent_view_receipt_${entry.lease.id}"),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.ReceiptLong,
+                        imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )

@@ -102,6 +102,8 @@
     <string name="property_units_count_fmt">%1$d of %2$d occupied</string>
     <string name="property_no_units">No units added yet</string>
     <string name="property_monthly_expected_fmt">%1$s / mo</string>
+    <string name="property_select_detail_title">Select a property</string>
+    <string name="property_select_detail_body">Choose a property from the list to inspect its units, tenant leases, and monthly rent schedule.</string>
 
     <!-- Property Detail Screen -->
     <string name="property_detail_back">Back</string>

@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import com.example.data.UnitEntity
 import com.example.domain.CurrencyFormat
 import com.example.domain.LedgerDate
 import com.example.domain.PropertyType
+import com.example.ui.adaptive.LedgerDateSaver
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -69,15 +71,15 @@ fun PropertyFormSheet(
     onSave: (name: String, address: String, type: PropertyType, notes: String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var name by remember(existing) { mutableStateOf(existing?.name.orEmpty()) }
-    var address by remember(existing) { mutableStateOf(existing?.address.orEmpty()) }
-    var propertyType by remember(existing) {
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
+    var address by rememberSaveable(existing?.id) { mutableStateOf(existing?.address.orEmpty()) }
+    var propertyType by rememberSaveable(existing?.id) {
         mutableStateOf(
             existing?.let { PropertyType.fromStored(it.propertyType) } ?: PropertyType.APARTMENT
         )
     }
-    var notes by remember(existing) { mutableStateOf(existing?.notes.orEmpty()) }
-    var nameError by remember { mutableStateOf(false) }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
+    var nameError by rememberSaveable(existing?.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -88,10 +90,10 @@ fun PropertyFormSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
-                .imePadding(),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
         ) {
             Text(
                 text = stringResource(
@@ -234,21 +236,21 @@ fun UnitFormSheet(
     ) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var unitLabel by remember(existing) { mutableStateOf(existing?.unitLabel.orEmpty()) }
-    var rentText by remember(existing) {
+    var unitLabel by rememberSaveable(existing?.id) { mutableStateOf(existing?.unitLabel.orEmpty()) }
+    var rentText by rememberSaveable(existing?.id) {
         mutableStateOf(existing?.let { CurrencyFormat.centsToInputString(it.monthlyRentCents) }.orEmpty())
     }
-    var dueDayText by remember(existing) {
+    var dueDayText by rememberSaveable(existing?.id) {
         mutableStateOf((existing?.dueDayOfMonth ?: 1).toString())
     }
-    var depositText by remember(existing) {
+    var depositText by rememberSaveable(existing?.id) {
         mutableStateOf(existing?.let { CurrencyFormat.centsToInputString(it.securityDepositCents) }.orEmpty())
     }
-    var notes by remember(existing) { mutableStateOf(existing?.notes.orEmpty()) }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
 
-    var labelError by remember { mutableStateOf(false) }
-    var rentError by remember { mutableStateOf(false) }
-    var dueDayError by remember { mutableStateOf(false) }
+    var labelError by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var rentError by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var dueDayError by rememberSaveable(existing?.id) { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -259,10 +261,10 @@ fun UnitFormSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
-                .imePadding(),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
         ) {
             Text(
                 text = stringResource(
@@ -429,26 +431,26 @@ fun TenantLeaseFormSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val today = remember { LedgerDate.today() }
-    var tenantName by remember(existing) { mutableStateOf(existing?.tenantName.orEmpty()) }
-    var phone by remember(existing) { mutableStateOf(existing?.phone.orEmpty()) }
-    var email by remember(existing) { mutableStateOf(existing?.email.orEmpty()) }
-    var startDate by remember(existing) {
+    var tenantName by rememberSaveable(existing?.id) { mutableStateOf(existing?.tenantName.orEmpty()) }
+    var phone by rememberSaveable(existing?.id) { mutableStateOf(existing?.phone.orEmpty()) }
+    var email by rememberSaveable(existing?.id) { mutableStateOf(existing?.email.orEmpty()) }
+    var startDate by rememberSaveable(existing?.id, stateSaver = LedgerDateSaver) {
         mutableStateOf(
             existing?.let { LedgerDate.fromEpochDay(it.leaseStartEpochDay) } ?: today
         )
     }
-    var endDate by remember(existing) {
+    var endDate by rememberSaveable(existing?.id, stateSaver = LedgerDateSaver) {
         mutableStateOf(
             existing?.let { LedgerDate.fromEpochDay(it.leaseEndEpochDay) } ?: today.plusMonths(12)
         )
     }
-    var selectedTermMonths by remember { mutableStateOf<Int?>(12) }
-    var notes by remember(existing) { mutableStateOf(existing?.notes.orEmpty()) }
+    var selectedTermMonths by rememberSaveable(existing?.id) { mutableStateOf<Int?>(12) }
+    var notes by rememberSaveable(existing?.id) { mutableStateOf(existing?.notes.orEmpty()) }
 
-    var nameError by remember { mutableStateOf(false) }
-    var dateRangeError by remember { mutableStateOf(false) }
-    var pickingStartDate by remember { mutableStateOf(false) }
-    var pickingEndDate by remember { mutableStateOf(false) }
+    var nameError by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var dateRangeError by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var pickingStartDate by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var pickingEndDate by rememberSaveable(existing?.id) { mutableStateOf(false) }
 
     if (pickingStartDate) {
         LedgerDatePickerDialog(
@@ -487,10 +489,10 @@ fun TenantLeaseFormSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
-                .imePadding(),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
         ) {
             Text(
                 text = stringResource(

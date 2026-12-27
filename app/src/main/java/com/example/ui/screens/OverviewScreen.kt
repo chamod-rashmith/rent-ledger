@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,11 +43,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
@@ -65,6 +67,9 @@ import com.example.domain.PropertySummary
 import com.example.domain.PropertyType
 import com.example.domain.RentRollEntry
 import com.example.ui.RentLedgerUiState
+import com.example.ui.adaptive.AdaptiveNavType
+import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
+import com.example.ui.adaptive.addContentPadding
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
@@ -93,32 +98,37 @@ fun OverviewScreen(
     onOpenAnalytics: () -> Unit,
     onRecordPayment: (RentRollEntry) -> Unit,
     onRenewLease: (ExpiringLeaseAlert) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isLoading) {
-        ExpressiveLoadingState(modifier = modifier)
+        ExpressiveLoadingState(
+            modifier = modifier
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
+        )
         return
     }
 
+    val adaptive = LocalAdaptiveLayoutInfo.current
     val summary = uiState.monthlySummary
+    val bottomExtraPadding = if (adaptive.navType == AdaptiveNavType.BOTTOM_BAR) 112.dp else 32.dp
+    val maxWidth = if (adaptive.supportsTwoColumnBento) adaptive.contentMaxWidth else 760.dp
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+        modifier = modifier
+            .fillMaxSize()
+            .consumeWindowInsets(contentPadding),
+        contentPadding = contentPadding.addContentPadding(
+            horizontal = adaptive.horizontalPadding,
             top = 12.dp,
-            bottom = 112.dp,
+            bottom = bottomExtraPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item(key = "header") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 760.dp),
-            ) {
+        if (uiState.errorMessage != null || uiState.properties.isEmpty()) {
+            item(key = "header") {
                 OverviewHeaderBanner(
                     totalProperties = summary.totalProperties,
                     occupiedUnits = summary.occupiedUnits,
@@ -126,153 +136,216 @@ fun OverviewScreen(
                     userDisplayName = userDisplayName,
                     userPhotoUrl = userPhotoUrl,
                     onOpenAccount = onOpenAccount,
-                )
-            }
-        }
-
-        if (uiState.errorMessage != null) {
-            item(key = "sync_error") {
-                LedgerCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 760.dp)
-                        .testTag("overview_sync_error_card"),
-                    shape = MaterialTheme.shapes.large,
-                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
-                    borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CloudOff,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.sync_error_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Text(
-                                text = uiState.errorMessage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = onRetrySync,
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("overview_retry_sync_button"),
-                    ) {
-                        Text(stringResource(R.string.action_retry))
-                    }
-                }
-            }
-        } else if (uiState.properties.isEmpty()) {
-            item(key = "empty_portfolio") {
-                IllustratedEmptyState(
-                    title = stringResource(R.string.overview_empty_title),
-                    body = stringResource(R.string.overview_empty_body),
-                    actionLabel = stringResource(R.string.overview_add_first_property),
-                    onAction = onAddProperty,
-                    actionTestTag = "overview_add_first_property_button",
-                )
-            }
-        } else {
-            item(key = "collection_hero") {
-                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 760.dp),
+                )
+            }
+
+            if (uiState.errorMessage != null) {
+                item(key = "sync_error") {
+                    LedgerCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp)
+                            .testTag("overview_sync_error_card"),
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+                        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CloudOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.sync_error_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Text(
+                                    text = uiState.errorMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = onRetrySync,
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("overview_retry_sync_button"),
+                        ) {
+                            Text(stringResource(R.string.action_retry))
+                        }
+                    }
+                }
+            } else {
+                item(key = "empty_portfolio") {
+                    IllustratedEmptyState(
+                        title = stringResource(R.string.overview_empty_title),
+                        body = stringResource(R.string.overview_empty_body),
+                        actionLabel = stringResource(R.string.overview_add_first_property),
+                        onAction = onAddProperty,
+                        actionTestTag = "overview_add_first_property_button",
+                    )
+                }
+            }
+        } else if (adaptive.supportsTwoColumnBento) {
+            // Expanded / Large two-column Bento dashboard
+            item(key = "bento_hero_row") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = maxWidth),
+                    horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+                    verticalAlignment = Alignment.Top,
                 ) {
+                    OverviewHeaderBanner(
+                        totalProperties = summary.totalProperties,
+                        occupiedUnits = summary.occupiedUnits,
+                        totalUnits = summary.totalUnits,
+                        userDisplayName = userDisplayName,
+                        userPhotoUrl = userPhotoUrl,
+                        onOpenAccount = onOpenAccount,
+                        bannerHeight = 228.dp,
+                        modifier = Modifier.weight(0.95f),
+                    )
                     MonthlyCollectionHeroCard(
                         uiState = uiState,
                         onPreviousMonth = onPreviousMonth,
                         onNextMonth = onNextMonth,
+                        modifier = Modifier.weight(1.15f),
                     )
                 }
             }
 
-            item(key = "analytics_entry_card") {
-                val avgCollectionPct = (uiState.analytics.averageCollectionRate * 100f).toInt()
-                val avgOccupancyPct = (uiState.analytics.averageOccupancyRate * 100f).toInt()
-                LedgerCard(
-                    onClick = onOpenAnalytics,
-                    shape = MaterialTheme.shapes.large,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            item(key = "bento_body_columns") {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 760.dp)
-                        .testTag("overview_analytics_card"),
+                        .widthIn(max = maxWidth),
+                    horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    // Left column: Needs Attention & Actionable Alerts
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                modifier = Modifier.size(44.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.BarChart,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.tertiary,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.overview_analytics_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                        SectionHeaderRow(
+                            title = stringResource(R.string.overview_attention_title),
+                            actionLabel = if (uiState.totalAlertCount > 0) {
+                                stringResource(R.string.overview_view_all_alerts)
+                            } else {
+                                null
+                            },
+                            onAction = onOpenAllAlerts,
+                            actionTestTag = "overview_view_all_alerts_button",
+                        )
+
+                        if (uiState.totalAlertCount == 0) {
+                            OverviewAllClearCard(modifier = Modifier.fillMaxWidth())
+                        } else {
+                            uiState.overdueAlerts.take(3).forEach { alert ->
+                                OverviewOverdueAlertCard(
+                                    alert = alert,
+                                    onRecordPayment = { onRecordPayment(alert.entry) },
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
-                                Text(
-                                    text = stringResource(
-                                        R.string.overview_analytics_sub_fmt,
-                                        uiState.analytics.range.months,
-                                        avgCollectionPct,
-                                        avgOccupancyPct,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                            }
+                            uiState.expiringLeaseAlerts.take(2).forEach { alert ->
+                                OverviewExpiringLeaseCard(
+                                    alert = alert,
+                                    onRenewLease = { onRenewLease(alert) },
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = stringResource(R.string.nav_analytics),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    }
+
+                    // Right column: Analytics Shortcut + Portfolio Summary
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OverviewAnalyticsEntryCard(
+                            uiState = uiState,
+                            onOpenAnalytics = onOpenAnalytics,
+                            modifier = Modifier.fillMaxWidth(),
                         )
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        SectionHeaderRow(
+                            title = stringResource(R.string.overview_portfolio_title),
+                            actionLabel = stringResource(R.string.overview_view_properties),
+                            onAction = onOpenAllProperties,
+                            actionTestTag = "overview_manage_properties_button",
+                        )
+
+                        uiState.properties.take(5).forEach { prop ->
+                            OverviewPropertyRowCard(
+                                summary = prop,
+                                onClick = { onOpenProperty(prop.property.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
+            }
+        } else {
+            // Compact & Medium vertical flow
+            item(key = "header") {
+                OverviewHeaderBanner(
+                    totalProperties = summary.totalProperties,
+                    occupiedUnits = summary.occupiedUnits,
+                    totalUnits = summary.totalUnits,
+                    userDisplayName = userDisplayName,
+                    userPhotoUrl = userPhotoUrl,
+                    onOpenAccount = onOpenAccount,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = maxWidth),
+                )
+            }
+
+            item(key = "collection_hero") {
+                MonthlyCollectionHeroCard(
+                    uiState = uiState,
+                    onPreviousMonth = onPreviousMonth,
+                    onNextMonth = onNextMonth,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = maxWidth),
+                )
+            }
+
+            item(key = "analytics_entry_card") {
+                OverviewAnalyticsEntryCard(
+                    uiState = uiState,
+                    onOpenAnalytics = onOpenAnalytics,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = maxWidth),
+                )
             }
 
             item(key = "alerts_section_header") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 760.dp),
+                        .widthIn(max = maxWidth),
                 ) {
                     SectionHeaderRow(
                         title = stringResource(R.string.overview_attention_title),
@@ -289,36 +362,11 @@ fun OverviewScreen(
 
             if (uiState.totalAlertCount == 0) {
                 item(key = "all_clear") {
-                    LedgerCard(
+                    OverviewAllClearCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 760.dp),
-                        shape = MaterialTheme.shapes.large,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp),
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.overview_all_clear_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                                Text(
-                                    text = stringResource(R.string.overview_all_clear_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
+                            .widthIn(max = maxWidth),
+                    )
                 }
             } else {
                 val topOverdue = uiState.overdueAlerts.take(2)
@@ -328,7 +376,7 @@ fun OverviewScreen(
                         onRecordPayment = { onRecordPayment(alert.entry) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 760.dp),
+                            .widthIn(max = maxWidth),
                     )
                 }
                 val topLeases = uiState.expiringLeaseAlerts.take(2)
@@ -338,7 +386,7 @@ fun OverviewScreen(
                         onRenewLease = { onRenewLease(alert) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 760.dp),
+                            .widthIn(max = maxWidth),
                     )
                 }
             }
@@ -347,7 +395,7 @@ fun OverviewScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 760.dp),
+                        .widthIn(max = maxWidth),
                 ) {
                     SectionHeaderRow(
                         title = stringResource(R.string.overview_portfolio_title),
@@ -364,7 +412,106 @@ fun OverviewScreen(
                     onClick = { onOpenProperty(prop.property.id) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 760.dp),
+                        .widthIn(max = maxWidth),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverviewAnalyticsEntryCard(
+    uiState: RentLedgerUiState,
+    onOpenAnalytics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val avgCollectionPct = (uiState.analytics.averageCollectionRate * 100f).toInt()
+    val avgOccupancyPct = (uiState.analytics.averageOccupancyRate * 100f).toInt()
+    LedgerCard(
+        onClick = onOpenAnalytics,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.testTag("overview_analytics_card"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.BarChart,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.overview_analytics_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.overview_analytics_sub_fmt,
+                            uiState.analytics.range.months,
+                            avgCollectionPct,
+                            avgOccupancyPct,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.nav_analytics),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun OverviewAllClearCard(modifier: Modifier = Modifier) {
+    LedgerCard(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.overview_all_clear_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = stringResource(R.string.overview_all_clear_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -380,6 +527,8 @@ private fun OverviewHeaderBanner(
     userDisplayName: String?,
     userPhotoUrl: String?,
     onOpenAccount: () -> Unit,
+    bannerHeight: Dp = 152.dp,
+    modifier: Modifier = Modifier,
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_ledger_hero_1798332260740)
@@ -388,7 +537,7 @@ private fun OverviewHeaderBanner(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -396,7 +545,7 @@ private fun OverviewHeaderBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(152.dp),
+                .height(bannerHeight),
         ) {
             AsyncImage(
                 model = R.drawable.img_ledger_hero_1798332260740,
@@ -481,6 +630,7 @@ private fun MonthlyCollectionHeroCard(
     uiState: RentLedgerUiState,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val summary = uiState.monthlySummary
     val animatedProgress by animateFloatAsState(
@@ -491,7 +641,7 @@ private fun MonthlyCollectionHeroCard(
     val percentText = "${(summary.collectionProgress * 100).toInt()}%"
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -502,7 +652,7 @@ private fun MonthlyCollectionHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.overview_collected_label),
                         style = MaterialTheme.typography.labelLarge,
@@ -514,6 +664,7 @@ private fun MonthlyCollectionHeroCard(
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.68f),
                     )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 MonthSelectorBar(
                     period = uiState.selectedPeriod,
                     onPrevious = onPreviousMonth,
@@ -534,7 +685,9 @@ private fun MonthlyCollectionHeroCard(
                     color = MaterialTheme.colorScheme.onPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),

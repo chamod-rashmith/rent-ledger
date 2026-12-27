@@ -1,15 +1,28 @@
 package com.example.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.BarChart
@@ -17,14 +30,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -35,14 +48,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
@@ -56,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -81,9 +99,12 @@ import com.example.domain.ExportReportType
 import com.example.domain.RentRollEntry
 import com.example.domain.UnitWithLease
 import com.example.domain.YearMonthKey
+import com.example.ui.adaptive.AdaptiveNavType
+import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
 import com.example.ui.components.AccountSheet
 import com.example.ui.components.ConfirmActionDialog
 import com.example.ui.components.ExportReportSheet
+import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.PaymentReceiptDialog
 import com.example.ui.components.PropertyFormSheet
 import com.example.ui.components.RecordPaymentSheet
@@ -131,8 +152,8 @@ private val TopLevelDestinations = listOf(
     TopLevelDestination(
         route = ROUTE_RENT_ROLL,
         labelRes = R.string.nav_rent_roll,
-        selectedIcon = Icons.Filled.ReceiptLong,
-        unselectedIcon = Icons.Outlined.ReceiptLong,
+        selectedIcon = Icons.AutoMirrored.Filled.ReceiptLong,
+        unselectedIcon = Icons.AutoMirrored.Outlined.ReceiptLong,
         testTag = "nav_tab_rent_roll",
     ),
     TopLevelDestination(
@@ -170,6 +191,7 @@ fun RentLedgerApp(
     userPhotoUrl: String?,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val adaptive = LocalAdaptiveLayoutInfo.current
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: ROUTE_OVERVIEW
@@ -179,27 +201,54 @@ fun RentLedgerApp(
     val scope = rememberCoroutineScope()
     val noContactAppMsg = stringResource(R.string.msg_no_contact_app)
 
+    // Saveable UI state that survives rotation, folding/unfolding, and window resizes
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedPropertyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAccountSheet by rememberSaveable { mutableStateOf(false) }
+    var showPropertySheet by rememberSaveable { mutableStateOf(false) }
+    var editingPropertyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var unitSheetPropertyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingUnitId by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportSheetTypeName by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Modal state holders
-    var showAccountSheet by remember { mutableStateOf(false) }
-    var showPropertySheet by remember { mutableStateOf(false) }
-    var editingProperty by remember { mutableStateOf<PropertyEntity?>(null) }
-
-    var unitSheetPropertyId by remember { mutableStateOf<String?>(null) }
-    var editingUnit by remember { mutableStateOf<UnitEntity?>(null) }
-
+    // Transient modal targets backed by live domain models
     var leaseSheetTarget by remember { mutableStateOf<UnitWithLease?>(null) }
     var paymentSheetRequest by remember { mutableStateOf<PaymentSheetRequest?>(null) }
     var renewLeaseTarget by remember { mutableStateOf<ExpiringLeaseAlert?>(null) }
     var receiptDialogTarget by remember { mutableStateOf<ReceiptDialogTarget?>(null) }
-    var exportSheetType by remember { mutableStateOf<ExportReportType?>(null) }
 
     // Confirm dialogs
     var deletingProperty by remember { mutableStateOf<PropertyEntity?>(null) }
     var deletingUnit by remember { mutableStateOf<UnitEntity?>(null) }
     var vacatingUnit by remember { mutableStateOf<UnitWithLease?>(null) }
     var deletingPayment by remember { mutableStateOf<RentPaymentEntity?>(null) }
+
+    val editingProperty = remember(editingPropertyId, uiState.properties) {
+        editingPropertyId?.let { id -> uiState.propertyById(id)?.property }
+    }
+    val editingUnit = remember(editingUnitId, unitSheetPropertyId, uiState.properties) {
+        val uId = editingUnitId ?: return@remember null
+        uiState.properties
+            .asSequence()
+            .flatMap { it.units.asSequence() }
+            .map { it.unit }
+            .firstOrNull { it.id == uId }
+    }
+    val exportSheetType = remember(exportSheetTypeName) {
+        exportSheetTypeName?.let { name ->
+            ExportReportType.entries.firstOrNull { it.name == name }
+        }
+    }
+
+    // Keep list-detail selection valid when properties load or change
+    LaunchedEffect(uiState.properties, selectedPropertyId) {
+        val currentId = selectedPropertyId
+        if (currentId != null && uiState.properties.none { it.property.id == currentId }) {
+            selectedPropertyId = uiState.properties.firstOrNull()?.property?.id
+        } else if (currentId == null && uiState.properties.isNotEmpty()) {
+            selectedPropertyId = uiState.properties.first().property.id
+        }
+    }
 
     LaunchedEffect(currentRoute) {
         fabMenuExpanded = false
@@ -243,217 +292,408 @@ fun RentLedgerApp(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 600.dp
-
-        val mainContent: @Composable (Modifier) -> Unit = { contentModifier ->
-            NavHost(
-                navController = navController,
-                startDestination = ROUTE_OVERVIEW,
-                modifier = contentModifier,
-            ) {
-                composable(ROUTE_OVERVIEW) {
-                    OverviewScreen(
-                        uiState = uiState,
-                        userDisplayName = userDisplayName,
-                        userPhotoUrl = userPhotoUrl,
-                        onOpenAccount = { showAccountSheet = true },
-                        onRetrySync = viewModel::retrySync,
-                        onPreviousMonth = viewModel::selectPreviousMonth,
-                        onNextMonth = viewModel::selectNextMonth,
-                        onAddProperty = {
-                            editingProperty = null
-                            showPropertySheet = true
-                        },
-                        onOpenProperty = { propertyId ->
-                            navController.navigate("property_detail/$propertyId")
-                        },
-                        onOpenAllProperties = { navigateToTab(ROUTE_PROPERTIES) },
-                        onOpenAllAlerts = { navigateToTab(ROUTE_ALERTS) },
-                        onOpenAnalytics = { navigateToTab(ROUTE_ANALYTICS) },
-                        onRecordPayment = { entry ->
-                            paymentSheetRequest = PaymentSheetRequest(entry)
-                        },
-                        onRenewLease = { alert -> renewLeaseTarget = alert },
-                    )
-                }
-
-                composable(ROUTE_PROPERTIES) {
-                    PropertiesScreen(
-                        uiState = uiState,
-                        onSearchQueryChange = viewModel::updateSearchQuery,
-                        onAddProperty = {
-                            editingProperty = null
-                            showPropertySheet = true
-                        },
-                        onOpenProperty = { propertyId ->
-                            navController.navigate("property_detail/$propertyId")
-                        },
-                    )
-                }
-
-                composable(ROUTE_RENT_ROLL) {
-                    RentRollScreen(
-                        uiState = uiState,
-                        onPreviousMonth = viewModel::selectPreviousMonth,
-                        onNextMonth = viewModel::selectNextMonth,
-                        onSelectFilter = viewModel::selectFilter,
-                        onRecordPayment = { entry, amount ->
-                            paymentSheetRequest = PaymentSheetRequest(entry, amount)
-                        },
-                        onOpenReceipt = { entry ->
-                            receiptDialogTarget = ReceiptDialogTarget(
-                                leaseId = entry.lease.id,
-                                billingPeriod = entry.billingPeriod,
-                            )
-                        },
-                        onOpenProperties = { navigateToTab(ROUTE_PROPERTIES) },
-                        onExportLedger = { exportSheetType = ExportReportType.MONTHLY_LEDGER },
-                        onContactUnavailable = {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(noContactAppMsg)
-                            }
-                        },
-                    )
-                }
-
-                composable(ROUTE_ANALYTICS) {
-                    AnalyticsScreen(
-                        uiState = uiState,
-                        onPreviousMonth = viewModel::selectPreviousMonth,
-                        onNextMonth = viewModel::selectNextMonth,
-                        onSelectRange = viewModel::selectAnalyticsRange,
-                        onSelectPropertyFilter = viewModel::selectAnalyticsProperty,
-                        onAddProperty = {
-                            editingProperty = null
-                            showPropertySheet = true
-                        },
-                        onOpenProperty = { propertyId ->
-                            navController.navigate("property_detail/$propertyId")
-                        },
-                        onExportReport = { exportSheetType = ExportReportType.FINANCIAL_ANALYTICS },
-                    )
-                }
-
-                composable(ROUTE_ALERTS) {
-                    AlertsScreen(
-                        uiState = uiState,
-                        onRecordPayment = { entry, amount ->
-                            paymentSheetRequest = PaymentSheetRequest(entry, amount)
-                        },
-                        onRenewLease = { alert -> renewLeaseTarget = alert },
-                        onContactUnavailable = {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(noContactAppMsg)
-                            }
-                        },
-                    )
-                }
-
-                composable(
-                    route = ROUTE_PROPERTY_DETAIL,
-                    arguments = listOf(navArgument("propertyId") { type = NavType.StringType }),
-                ) { backStackEntry ->
-                    val propertyId = backStackEntry.arguments?.getString("propertyId").orEmpty()
-                    val summary = uiState.propertyById(propertyId)
-                    PropertyDetailScreen(
-                        summary = summary,
-                        onBack = { navController.popBackStack() },
-                        onEditProperty = { prop ->
-                            editingProperty = prop
-                            showPropertySheet = true
-                        },
-                        onDeleteProperty = { prop -> deletingProperty = prop },
-                        onAddUnit = { pid ->
-                            editingUnit = null
-                            unitSheetPropertyId = pid
-                        },
-                        onEditUnit = { unit ->
-                            editingUnit = unit
-                            unitSheetPropertyId = unit.propertyId
-                        },
-                        onDeleteUnit = { unit -> deletingUnit = unit },
-                        onAssignOrEditLease = { unitWithLease -> leaseSheetTarget = unitWithLease },
-                        onVacateUnit = { unitWithLease -> vacatingUnit = unitWithLease },
-                        onContactUnavailable = {
-                            scope.launch {
-                                snackbarHostState.showSnackbar(noContactAppMsg)
-                            }
-                        },
-                    )
-                }
+    val openPropertyDestination: (String) -> Unit = { propertyId ->
+        selectedPropertyId = propertyId
+        if (adaptive.supportsListDetail) {
+            if (currentRoute != ROUTE_PROPERTIES) {
+                navigateToTab(ROUTE_PROPERTIES)
             }
+        } else {
+            navController.navigate("property_detail/$propertyId")
         }
+    }
 
-        if (useNavigationRail) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                contentWindowInsets = WindowInsets.safeDrawing,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-            ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    if (isTopLevelRoute) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            header = {
-                                if (currentRoute == ROUTE_OVERVIEW || currentRoute == ROUTE_PROPERTIES) {
-                                    FloatingActionButton(
-                                        onClick = {
-                                            editingProperty = null
-                                            showPropertySheet = true
-                                        },
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier
-                                            .padding(top = 8.dp)
-                                            .testTag("rail_add_property_fab"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Add,
-                                            contentDescription = stringResource(R.string.properties_add),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.padding(top = 8.dp))
-                                }
-                            },
-                        ) {
-                            TopLevelDestinations.forEach { dest ->
-                                val selected = currentRoute == dest.route
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { navigateToTab(dest.route) },
-                                    icon = {
-                                        NavTabIcon(
-                                            dest = dest,
-                                            selected = selected,
-                                            alertCount = uiState.totalAlertCount,
-                                        )
-                                    },
-                                    label = { Text(stringResource(dest.labelRes)) },
-                                    colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    ),
-                                    modifier = Modifier.testTag(dest.testTag),
-                                )
-                            }
-                        }
+    val openAddProperty: () -> Unit = {
+        editingPropertyId = null
+        showPropertySheet = true
+    }
+
+    val mainContent: @Composable (PaddingValues) -> Unit = { scaffoldPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = ROUTE_OVERVIEW,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            composable(ROUTE_OVERVIEW) {
+                OverviewScreen(
+                    uiState = uiState,
+                    userDisplayName = userDisplayName,
+                    userPhotoUrl = userPhotoUrl,
+                    onOpenAccount = { showAccountSheet = true },
+                    onRetrySync = viewModel::retrySync,
+                    onPreviousMonth = viewModel::selectPreviousMonth,
+                    onNextMonth = viewModel::selectNextMonth,
+                    onAddProperty = openAddProperty,
+                    onOpenProperty = openPropertyDestination,
+                    onOpenAllProperties = { navigateToTab(ROUTE_PROPERTIES) },
+                    onOpenAllAlerts = { navigateToTab(ROUTE_ALERTS) },
+                    onOpenAnalytics = { navigateToTab(ROUTE_ANALYTICS) },
+                    onRecordPayment = { entry ->
+                        paymentSheetRequest = PaymentSheetRequest(entry)
+                    },
+                    onRenewLease = { alert -> renewLeaseTarget = alert },
+                    contentPadding = scaffoldPadding,
+                )
+            }
+
+            composable(ROUTE_PROPERTIES) {
+                if (adaptive.supportsListDetail && uiState.properties.isNotEmpty()) {
+                    val activeSummary = selectedPropertyId?.let { uiState.propertyById(it) }
+                        ?: uiState.properties.firstOrNull()
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        PropertiesScreen(
+                            uiState = uiState,
+                            onSearchQueryChange = viewModel::updateSearchQuery,
+                            onAddProperty = openAddProperty,
+                            onOpenProperty = { propertyId -> selectedPropertyId = propertyId },
+                            selectedPropertyId = activeSummary?.property?.id,
+                            isListDetailMaster = true,
+                            contentPadding = scaffoldPadding,
+                            modifier = Modifier
+                                .weight(0.42f)
+                                .fillMaxHeight(),
+                        )
                         VerticalDivider(
                             modifier = Modifier.fillMaxHeight(),
                             color = MaterialTheme.colorScheme.outlineVariant,
                         )
+                        Box(
+                            modifier = Modifier
+                                .weight(0.58f)
+                                .fillMaxHeight(),
+                        ) {
+                            if (activeSummary != null) {
+                                PropertyDetailScreen(
+                                    summary = activeSummary,
+                                    showBackButton = false,
+                                    onBack = {},
+                                    onEditProperty = { prop ->
+                                        editingPropertyId = prop.id
+                                        showPropertySheet = true
+                                    },
+                                    onDeleteProperty = { prop -> deletingProperty = prop },
+                                    onAddUnit = { pid ->
+                                        editingUnitId = null
+                                        unitSheetPropertyId = pid
+                                    },
+                                    onEditUnit = { unit ->
+                                        editingUnitId = unit.id
+                                        unitSheetPropertyId = unit.propertyId
+                                    },
+                                    onDeleteUnit = { unit -> deletingUnit = unit },
+                                    onAssignOrEditLease = { unitWithLease -> leaseSheetTarget = unitWithLease },
+                                    onVacateUnit = { unitWithLease -> vacatingUnit = unitWithLease },
+                                    onContactUnavailable = {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(noContactAppMsg)
+                                        }
+                                    },
+                                    contentPadding = scaffoldPadding,
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(scaffoldPadding),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    IllustratedEmptyState(
+                                        title = stringResource(R.string.property_select_detail_title),
+                                        body = stringResource(R.string.property_select_detail_body),
+                                        showIllustration = false,
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Box(modifier = Modifier.weight(1f)) {
-                        mainContent(Modifier.fillMaxSize())
-                    }
+                } else {
+                    PropertiesScreen(
+                        uiState = uiState,
+                        onSearchQueryChange = viewModel::updateSearchQuery,
+                        onAddProperty = openAddProperty,
+                        onOpenProperty = openPropertyDestination,
+                        contentPadding = scaffoldPadding,
+                    )
                 }
             }
-        } else {
+
+            composable(ROUTE_RENT_ROLL) {
+                RentRollScreen(
+                    uiState = uiState,
+                    onPreviousMonth = viewModel::selectPreviousMonth,
+                    onNextMonth = viewModel::selectNextMonth,
+                    onSelectFilter = viewModel::selectFilter,
+                    onRecordPayment = { entry, amount ->
+                        paymentSheetRequest = PaymentSheetRequest(entry, amount)
+                    },
+                    onOpenReceipt = { entry ->
+                        receiptDialogTarget = ReceiptDialogTarget(
+                            leaseId = entry.lease.id,
+                            billingPeriod = entry.billingPeriod,
+                        )
+                    },
+                    onOpenProperties = { navigateToTab(ROUTE_PROPERTIES) },
+                    onExportLedger = { exportSheetTypeName = ExportReportType.MONTHLY_LEDGER.name },
+                    onContactUnavailable = {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(noContactAppMsg)
+                        }
+                    },
+                    contentPadding = scaffoldPadding,
+                )
+            }
+
+            composable(ROUTE_ANALYTICS) {
+                AnalyticsScreen(
+                    uiState = uiState,
+                    onPreviousMonth = viewModel::selectPreviousMonth,
+                    onNextMonth = viewModel::selectNextMonth,
+                    onSelectRange = viewModel::selectAnalyticsRange,
+                    onSelectPropertyFilter = viewModel::selectAnalyticsProperty,
+                    onAddProperty = openAddProperty,
+                    onOpenProperty = openPropertyDestination,
+                    onExportReport = { exportSheetTypeName = ExportReportType.FINANCIAL_ANALYTICS.name },
+                    contentPadding = scaffoldPadding,
+                )
+            }
+
+            composable(ROUTE_ALERTS) {
+                AlertsScreen(
+                    uiState = uiState,
+                    onRecordPayment = { entry, amount ->
+                        paymentSheetRequest = PaymentSheetRequest(entry, amount)
+                    },
+                    onRenewLease = { alert -> renewLeaseTarget = alert },
+                    onContactUnavailable = {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(noContactAppMsg)
+                        }
+                    },
+                    contentPadding = scaffoldPadding,
+                )
+            }
+
+            composable(
+                route = ROUTE_PROPERTY_DETAIL,
+                arguments = listOf(navArgument("propertyId") { type = NavType.StringType }),
+            ) { backStackEntry ->
+                val propertyId = backStackEntry.arguments?.getString("propertyId").orEmpty()
+                val summary = uiState.propertyById(propertyId)
+                PropertyDetailScreen(
+                    summary = summary,
+                    showBackButton = true,
+                    onBack = { navController.popBackStack() },
+                    onEditProperty = { prop ->
+                        editingPropertyId = prop.id
+                        showPropertySheet = true
+                    },
+                    onDeleteProperty = { prop -> deletingProperty = prop },
+                    onAddUnit = { pid ->
+                        editingUnitId = null
+                        unitSheetPropertyId = pid
+                    },
+                    onEditUnit = { unit ->
+                        editingUnitId = unit.id
+                        unitSheetPropertyId = unit.propertyId
+                    },
+                    onDeleteUnit = { unit -> deletingUnit = unit },
+                    onAssignOrEditLease = { unitWithLease -> leaseSheetTarget = unitWithLease },
+                    onVacateUnit = { unitWithLease -> vacatingUnit = unitWithLease },
+                    onContactUnavailable = {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(noContactAppMsg)
+                        }
+                    },
+                    contentPadding = scaffoldPadding,
+                )
+            }
+        }
+    }
+
+    when (adaptive.navType) {
+        AdaptiveNavType.PERMANENT_DRAWER -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                if (isTopLevelRoute) {
+                    PermanentDrawerSheet(
+                        modifier = Modifier.width(264.dp),
+                        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        windowInsets = WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Vertical + WindowInsetsSides.Start,
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.overview_subtitle).uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = openAddProperty,
+                                shapes = ButtonDefaults.shapes(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .testTag("drawer_add_property_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.properties_add))
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TopLevelDestinations.forEach { dest ->
+                                    val selected = currentRoute == dest.route
+                                    NavigationDrawerItem(
+                                        selected = selected,
+                                        onClick = { navigateToTab(dest.route) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        label = { Text(stringResource(dest.labelRes)) },
+                                        badge = if (dest.route == ROUTE_ALERTS && uiState.totalAlertCount > 0) {
+                                            {
+                                                Badge(
+                                                    containerColor = MaterialTheme.colorScheme.error,
+                                                    contentColor = MaterialTheme.colorScheme.onError,
+                                                ) {
+                                                    Text(
+                                                        if (uiState.totalAlertCount > 99) "99+"
+                                                        else uiState.totalAlertCount.toString()
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        colors = NavigationDrawerItemDefaults.colors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        ),
+                                        modifier = Modifier.testTag(dest.testTag),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    VerticalDivider(
+                        modifier = Modifier.fillMaxHeight(),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Vertical + WindowInsetsSides.End,
+                    ),
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                ) { innerPadding ->
+                    mainContent(innerPadding)
+                }
+            }
+        }
+
+        AdaptiveNavType.RAIL -> {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                if (isTopLevelRoute) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        windowInsets = WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Vertical + WindowInsetsSides.Start,
+                        ),
+                        header = {
+                            if (currentRoute == ROUTE_OVERVIEW || currentRoute == ROUTE_PROPERTIES) {
+                                FloatingActionButton(
+                                    onClick = openAddProperty,
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier
+                                        .padding(top = 8.dp)
+                                        .testTag("rail_add_property_fab"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Add,
+                                        contentDescription = stringResource(R.string.properties_add),
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        },
+                    ) {
+                        TopLevelDestinations.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateToTab(dest.route) },
+                                icon = {
+                                    NavTabIcon(
+                                        dest = dest,
+                                        selected = selected,
+                                        alertCount = uiState.totalAlertCount,
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                ),
+                                modifier = Modifier.testTag(dest.testTag),
+                            )
+                        }
+                    }
+                    VerticalDivider(
+                        modifier = Modifier.fillMaxHeight(),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Vertical + WindowInsetsSides.End,
+                    ),
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                ) { innerPadding ->
+                    mainContent(innerPadding)
+                }
+            }
+        }
+
+        AdaptiveNavType.BOTTOM_BAR -> {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets.safeDrawing,
@@ -490,8 +730,7 @@ fun RentLedgerApp(
                                 FloatingActionButtonMenuItem(
                                     onClick = {
                                         fabMenuExpanded = false
-                                        editingProperty = null
-                                        showPropertySheet = true
+                                        openAddProperty()
                                     },
                                     icon = { Icon(Icons.Filled.Apartment, contentDescription = null) },
                                     text = { Text(stringResource(R.string.properties_add)) },
@@ -499,7 +738,7 @@ fun RentLedgerApp(
                                 )
                                 FloatingActionButtonMenuItem(
                                     onClick = { navigateToTab(ROUTE_RENT_ROLL) },
-                                    icon = { Icon(Icons.Filled.ReceiptLong, contentDescription = null) },
+                                    icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null) },
                                     text = { Text(stringResource(R.string.nav_rent_roll)) },
                                     modifier = Modifier.testTag("fab_menu_rent_roll"),
                                 )
@@ -512,7 +751,7 @@ fun RentLedgerApp(
                                 FloatingActionButtonMenuItem(
                                     onClick = {
                                         fabMenuExpanded = false
-                                        exportSheetType = ExportReportType.MONTHLY_LEDGER
+                                        exportSheetTypeName = ExportReportType.MONTHLY_LEDGER.name
                                     },
                                     icon = { Icon(Icons.Filled.Description, contentDescription = null) },
                                     text = { Text(stringResource(R.string.export_sheet_title)) },
@@ -528,10 +767,7 @@ fun RentLedgerApp(
                         }
                         currentRoute == ROUTE_PROPERTIES -> {
                             ExtendedFloatingActionButton(
-                                onClick = {
-                                    editingProperty = null
-                                    showPropertySheet = true
-                                },
+                                onClick = openAddProperty,
                                 icon = {
                                     Icon(
                                         imageVector = Icons.Filled.Add,
@@ -577,11 +813,7 @@ fun RentLedgerApp(
                     }
                 },
             ) { innerPadding ->
-                mainContent(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                )
+                mainContent(innerPadding)
             }
         }
     }
@@ -593,12 +825,12 @@ fun RentLedgerApp(
             existing = editingProperty,
             onDismiss = {
                 showPropertySheet = false
-                editingProperty = null
+                editingPropertyId = null
             },
             onSave = { name, address, type, notes ->
                 viewModel.saveProperty(editingProperty, name, address, type, notes)
                 showPropertySheet = false
-                editingProperty = null
+                editingPropertyId = null
             },
         )
     }
@@ -609,7 +841,7 @@ fun RentLedgerApp(
             existing = editingUnit,
             onDismiss = {
                 unitSheetPropertyId = null
-                editingUnit = null
+                editingUnitId = null
             },
             onSave = { label, rentCents, dueDay, depositCents, notes ->
                 viewModel.saveUnit(
@@ -622,7 +854,7 @@ fun RentLedgerApp(
                     notes = notes,
                 )
                 unitSheetPropertyId = null
-                editingUnit = null
+                editingUnitId = null
             },
         )
     }
@@ -644,7 +876,7 @@ fun RentLedgerApp(
             uiState = uiState,
             initialReportType = activeExportType,
             landlordName = userDisplayName,
-            onDismiss = { exportSheetType = null },
+            onDismiss = { exportSheetTypeName = null },
             onExportMessage = { msg ->
                 scope.launch {
                     snackbarHostState.showSnackbar(
@@ -741,7 +973,9 @@ fun RentLedgerApp(
             onConfirm = {
                 viewModel.deleteProperty(prop.id)
                 deletingProperty = null
-                navController.popBackStack()
+                if (!adaptive.supportsListDetail && currentRoute == ROUTE_PROPERTY_DETAIL) {
+                    navController.popBackStack()
+                }
             },
             onDismiss = { deletingProperty = null },
         )

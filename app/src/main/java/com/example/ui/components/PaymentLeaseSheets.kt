@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,7 @@ import com.example.domain.LedgerDate
 import com.example.domain.PaymentMethod
 import com.example.domain.ReceiptTextFormatter
 import com.example.domain.RentRollEntry
+import com.example.ui.adaptive.LedgerDateSaver
 import com.example.ui.theme.LedgerNumberMediumStyle
 import com.example.ui.theme.LedgerNumberSmallStyle
 
@@ -85,14 +88,17 @@ fun RecordPaymentSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val defaultAmount = initialAmountCents ?: if (entry.remainingCents > 0L) entry.remainingCents else entry.expectedCents
-    var amountText by remember(entry, initialAmountCents) {
+    val entryKey = "${entry.lease.id}_${entry.billingPeriod}_${initialAmountCents}"
+    var amountText by rememberSaveable(entryKey) {
         mutableStateOf(CurrencyFormat.centsToInputString(defaultAmount))
     }
-    var paymentMethod by remember { mutableStateOf(PaymentMethod.BANK_TRANSFER) }
-    var paidDate by remember { mutableStateOf(LedgerDate.today()) }
-    var note by remember { mutableStateOf("") }
-    var amountError by remember { mutableStateOf(false) }
-    var pickingDate by remember { mutableStateOf(false) }
+    var paymentMethod by rememberSaveable(entryKey) { mutableStateOf(PaymentMethod.BANK_TRANSFER) }
+    var paidDate by rememberSaveable(entryKey, stateSaver = LedgerDateSaver) {
+        mutableStateOf(LedgerDate.today())
+    }
+    var note by rememberSaveable(entryKey) { mutableStateOf("") }
+    var amountError by rememberSaveable(entryKey) { mutableStateOf(false) }
+    var pickingDate by rememberSaveable(entryKey) { mutableStateOf(false) }
 
     if (pickingDate) {
         LedgerDatePickerDialog(
@@ -114,10 +120,10 @@ fun RecordPaymentSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
-                .imePadding(),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
         ) {
             Text(
                 text = stringResource(R.string.form_payment_title),
@@ -267,13 +273,15 @@ fun RenewLeaseSheet(
     val baseDate = remember(alert) {
         if (alert.leaseEndDate > today) alert.leaseEndDate else today
     }
-    var newEndDate by remember(alert) { mutableStateOf(baseDate.plusMonths(12)) }
-    var selectedTermMonths by remember { mutableStateOf<Int?>(12) }
-    var rentText by remember(alert) {
+    var newEndDate by rememberSaveable(alert.lease.id, stateSaver = LedgerDateSaver) {
+        mutableStateOf(baseDate.plusMonths(12))
+    }
+    var selectedTermMonths by rememberSaveable(alert.lease.id) { mutableStateOf<Int?>(12) }
+    var rentText by rememberSaveable(alert.lease.id) {
         mutableStateOf(CurrencyFormat.centsToInputString(alert.unit.monthlyRentCents))
     }
-    var rentError by remember { mutableStateOf(false) }
-    var pickingDate by remember { mutableStateOf(false) }
+    var rentError by rememberSaveable(alert.lease.id) { mutableStateOf(false) }
+    var pickingDate by rememberSaveable(alert.lease.id) { mutableStateOf(false) }
 
     if (pickingDate) {
         LedgerDatePickerDialog(
@@ -296,10 +304,10 @@ fun RenewLeaseSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
-                .imePadding(),
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
         ) {
             Text(
                 text = stringResource(R.string.form_renew_title),
@@ -436,7 +444,7 @@ fun PaymentReceiptDialog(
         onDismiss()
         return
     }
-    var selectedPaymentId by remember(payments) { mutableStateOf(payments.first().id) }
+    var selectedPaymentId by rememberSaveable(payments.size) { mutableStateOf(payments.first().id) }
     val selectedPayment = payments.firstOrNull { it.id == selectedPaymentId } ?: payments.first()
     val paidInFull = entry.remainingCents == 0L
 
@@ -447,6 +455,7 @@ fun PaymentReceiptDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
+                .widthIn(max = 560.dp)
                 .padding(vertical = 24.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerLow,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,10 +47,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,8 +67,12 @@ import com.example.R
 import com.example.domain.AnalyticsRange
 import com.example.domain.CurrencyFormat
 import com.example.domain.FinancialAnalyticsSummary
+import com.example.domain.MonthlyAnalyticsPoint
 import com.example.domain.PropertyAnalyticsBreakdown
 import com.example.ui.RentLedgerUiState
+import com.example.ui.adaptive.AdaptiveNavType
+import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
+import com.example.ui.adaptive.addContentPadding
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
@@ -76,7 +80,6 @@ import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.MonthlyOccupancyRateChart
 import com.example.ui.components.MonthlyRentCollectionBarChart
 import com.example.ui.components.PaymentMethodMixBar
-import com.example.ui.components.StatusPill
 import com.example.ui.theme.LedgerNumberMediumStyle
 import com.example.ui.theme.LedgerNumberSmallStyle
 import kotlin.math.roundToInt
@@ -92,39 +95,50 @@ fun AnalyticsScreen(
     onAddProperty: () -> Unit,
     onOpenProperty: (String) -> Unit,
     onExportReport: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isLoading) {
-        ExpressiveLoadingState(modifier = modifier)
+        ExpressiveLoadingState(
+            modifier = modifier
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
+        )
         return
     }
 
+    val adaptive = LocalAdaptiveLayoutInfo.current
     val analytics = uiState.analytics
     val points = analytics.monthlyPoints
-    var selectedMonthIndex by remember(points.size, analytics.anchorPeriod) {
+    val maxWidth = if (adaptive.supportsTwoColumnBento) adaptive.contentMaxWidth else 760.dp
+    val bottomExtraPadding = if (adaptive.navType == AdaptiveNavType.BOTTOM_BAR) 112.dp else 32.dp
+
+    var selectedMonthIndex by rememberSaveable(
+        points.size,
+        analytics.anchorPeriod.year,
+        analytics.anchorPeriod.month,
+    ) {
         mutableIntStateOf((points.lastIndex).coerceAtLeast(0))
     }
-
-    LaunchedEffect(points.size, analytics.anchorPeriod) {
-        selectedMonthIndex = (points.lastIndex).coerceAtLeast(0)
-    }
+    val safeSelectedIndex = selectedMonthIndex.coerceIn(0, (points.lastIndex).coerceAtLeast(0))
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+        modifier = modifier
+            .fillMaxSize()
+            .consumeWindowInsets(contentPadding),
+        contentPadding = contentPadding.addContentPadding(
+            horizontal = adaptive.horizontalPadding,
             top = 16.dp,
-            bottom = 112.dp,
+            bottom = bottomExtraPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item(key = "analytics_header") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 760.dp),
+                    .widthIn(max = maxWidth),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -199,192 +213,290 @@ fun AnalyticsScreen(
                     analytics = analytics,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 760.dp),
+                        .widthIn(max = maxWidth),
                 )
             }
 
-            item(key = "analytics_rent_bar_chart_card") {
-                LedgerCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 760.dp)
-                        .testTag("analytics_collection_chart_card"),
-                    shape = MaterialTheme.shapes.extraLarge,
-                ) {
+            if (adaptive.supportsTwoColumnBento) {
+                item(key = "analytics_charts_bento_row") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = maxWidth),
+                        horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        RentCollectionChartCard(
+                            analytics = analytics,
+                            points = points,
+                            selectedMonthIndex = safeSelectedIndex,
+                            onSelectMonth = { selectedMonthIndex = it },
                             modifier = Modifier.weight(1f),
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(38.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.BarChart,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.analytics_collection_trend_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.analytics_range_window_fmt,
-                                        analytics.range.months,
-                                        analytics.anchorPeriod.formatShort(),
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        )
+                        OccupancyTrendChartCard(
+                            analytics = analytics,
+                            points = points,
+                            selectedMonthIndex = safeSelectedIndex,
+                            onSelectMonth = { selectedMonthIndex = it },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    MonthlyRentCollectionBarChart(
-                        points = points,
-                        selectedIndex = selectedMonthIndex,
-                        onSelectIndex = { selectedMonthIndex = it },
-                    )
                 }
-            }
 
-            item(key = "analytics_occupancy_chart_card") {
-                LedgerCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 760.dp)
-                        .testTag("analytics_occupancy_chart_card"),
-                    shape = MaterialTheme.shapes.extraLarge,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            modifier = Modifier.size(38.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.HomeWork,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.analytics_occupancy_trend_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.analytics_avg_occupancy_fmt,
-                                    (analytics.averageOccupancyRate * 100f).roundToInt(),
-                                    analytics.range.months,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    MonthlyOccupancyRateChart(
-                        points = points,
-                        selectedIndex = selectedMonthIndex,
-                        onSelectIndex = { selectedMonthIndex = it },
-                    )
-                }
-            }
-
-            if (analytics.propertyBreakdowns.isNotEmpty()) {
-                item(key = "analytics_property_breakdown") {
-                    PropertyPerformanceCard(
-                        breakdowns = analytics.propertyBreakdowns,
-                        rangeMonths = analytics.range.months,
-                        onOpenProperty = onOpenProperty,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp),
-                    )
-                }
-            }
-
-            if (analytics.paymentMethodBreakdowns.isNotEmpty()) {
-                item(key = "analytics_payment_methods") {
-                    LedgerCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 760.dp)
-                            .testTag("analytics_payment_methods_card"),
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ) {
+                val hasProps = analytics.propertyBreakdowns.isNotEmpty()
+                val hasMethods = analytics.paymentMethodBreakdowns.isNotEmpty()
+                if (hasProps || hasMethods) {
+                    item(key = "analytics_breakdowns_bento_row") {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = maxWidth),
+                            horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
+                            verticalAlignment = Alignment.Top,
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.size(38.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.PieChart,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.analytics_payment_mix_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                            if (hasProps) {
+                                PropertyPerformanceCard(
+                                    breakdowns = analytics.propertyBreakdowns,
+                                    rangeMonths = analytics.range.months,
+                                    onOpenProperty = onOpenProperty,
+                                    modifier = Modifier.weight(1f),
                                 )
-                                Text(
-                                    text = stringResource(
-                                        R.string.analytics_payment_mix_subtitle_fmt,
-                                        CurrencyFormat.formatCents(analytics.totalCollectedCents),
-                                        analytics.range.months,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            }
+                            if (hasMethods) {
+                                PaymentMethodsAnalyticsCard(
+                                    analytics = analytics,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                         }
+                    }
+                }
+            } else {
+                item(key = "analytics_rent_bar_chart_card") {
+                    RentCollectionChartCard(
+                        analytics = analytics,
+                        points = points,
+                        selectedMonthIndex = safeSelectedIndex,
+                        onSelectMonth = { selectedMonthIndex = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = maxWidth),
+                    )
+                }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                item(key = "analytics_occupancy_chart_card") {
+                    OccupancyTrendChartCard(
+                        analytics = analytics,
+                        points = points,
+                        selectedMonthIndex = safeSelectedIndex,
+                        onSelectMonth = { selectedMonthIndex = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = maxWidth),
+                    )
+                }
 
-                        PaymentMethodMixBar(breakdowns = analytics.paymentMethodBreakdowns)
+                if (analytics.propertyBreakdowns.isNotEmpty()) {
+                    item(key = "analytics_property_breakdown") {
+                        PropertyPerformanceCard(
+                            breakdowns = analytics.propertyBreakdowns,
+                            rangeMonths = analytics.range.months,
+                            onOpenProperty = onOpenProperty,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = maxWidth),
+                        )
+                    }
+                }
+
+                if (analytics.paymentMethodBreakdowns.isNotEmpty()) {
+                    item(key = "analytics_payment_methods") {
+                        PaymentMethodsAnalyticsCard(
+                            analytics = analytics,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = maxWidth),
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RentCollectionChartCard(
+    analytics: FinancialAnalyticsSummary,
+    points: List<MonthlyAnalyticsPoint>,
+    selectedMonthIndex: Int,
+    onSelectMonth: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LedgerCard(
+        modifier = modifier.testTag("analytics_collection_chart_card"),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.BarChart,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.analytics_collection_trend_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.analytics_range_window_fmt,
+                            analytics.range.months,
+                            analytics.anchorPeriod.formatShort(),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        MonthlyRentCollectionBarChart(
+            points = points,
+            selectedIndex = selectedMonthIndex,
+            onSelectIndex = onSelectMonth,
+        )
+    }
+}
+
+@Composable
+private fun OccupancyTrendChartCard(
+    analytics: FinancialAnalyticsSummary,
+    points: List<MonthlyAnalyticsPoint>,
+    selectedMonthIndex: Int,
+    onSelectMonth: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LedgerCard(
+        modifier = modifier.testTag("analytics_occupancy_chart_card"),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                modifier = Modifier.size(38.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.HomeWork,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.analytics_occupancy_trend_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.analytics_avg_occupancy_fmt,
+                        (analytics.averageOccupancyRate * 100f).roundToInt(),
+                        analytics.range.months,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        MonthlyOccupancyRateChart(
+            points = points,
+            selectedIndex = selectedMonthIndex,
+            onSelectIndex = onSelectMonth,
+        )
+    }
+}
+
+@Composable
+private fun PaymentMethodsAnalyticsCard(
+    analytics: FinancialAnalyticsSummary,
+    modifier: Modifier = Modifier,
+) {
+    LedgerCard(
+        modifier = modifier.testTag("analytics_payment_methods_card"),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(38.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.PieChart,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.analytics_payment_mix_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.analytics_payment_mix_subtitle_fmt,
+                        CurrencyFormat.formatCents(analytics.totalCollectedCents),
+                        analytics.range.months,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        PaymentMethodMixBar(breakdowns = analytics.paymentMethodBreakdowns)
     }
 }
 

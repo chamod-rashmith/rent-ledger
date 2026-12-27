@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,8 +83,8 @@ fun ExportReportSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var reportType by remember(initialReportType) { mutableStateOf(initialReportType) }
-    var exportFormat by remember { mutableStateOf(ExportFormat.FORMATTED_SUMMARY) }
+    var reportType by rememberSaveable(initialReportType) { mutableStateOf(initialReportType) }
+    var exportFormat by rememberSaveable { mutableStateOf(ExportFormat.FORMATTED_SUMMARY) }
 
     val selectedPropertyName = remember(uiState.analytics.selectedPropertyId, uiState.properties) {
         uiState.analytics.selectedPropertyId?.let { id ->

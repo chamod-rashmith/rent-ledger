@@ -3,14 +3,19 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppPreferences
+import com.example.data.AppPreferencesRepository
 import com.example.data.LedgerSnapshot
 import com.example.data.PropertyEntity
 import com.example.data.RentLedgerRepository
 import com.example.data.RentPaymentEntity
 import com.example.data.TenantLeaseEntity
+import com.example.data.ThemeMode
 import com.example.data.UnitEntity
 import com.example.domain.AnalyticsRange
+import com.example.domain.CurrencyConfig
 import com.example.domain.ExpiringLeaseAlert
+import com.example.domain.ExportFormat
 import com.example.domain.FinancialAnalyticsSummary
 import com.example.domain.LedgerDate
 import com.example.domain.MonthlyCollectionSummary
@@ -79,6 +84,7 @@ data class RentLedgerUiState(
     val overdueAlerts: List<OverdueRentAlert> = emptyList(),
     val expiringLeaseAlerts: List<ExpiringLeaseAlert> = emptyList(),
     val analytics: FinancialAnalyticsSummary = FinancialAnalyticsSummary(),
+    val preferences: AppPreferences = AppPreferences(),
 ) {
     val totalAlertCount: Int get() = overdueAlerts.size + expiringLeaseAlerts.size
 
@@ -99,6 +105,7 @@ data class RentLedgerUiState(
 class RentLedgerViewModel(
     private val userId: String,
     private val repository: RentLedgerRepository,
+    private val preferencesRepository: AppPreferencesRepository,
 ) : ViewModel() {
 
     private val retryTrigger = MutableStateFlow(0)
@@ -108,10 +115,11 @@ class RentLedgerViewModel(
     private val analyticsRange = MutableStateFlow(AnalyticsRange.SIX_MONTHS)
     private val analyticsPropertyId = MutableStateFlow<String?>(null)
 
-    private val analyticsControls = combine(
+    private val analyticsAndPrefs = combine(
         analyticsRange,
         analyticsPropertyId,
-    ) { range, propertyId -> range to propertyId }
+        preferencesRepository.preferencesFlow,
+    ) { range, propertyId, prefs -> Triple(range, propertyId, prefs) }
 
     private val _events = MutableSharedFlow<LedgerUiEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<LedgerUiEvent> = _events.asSharedFlow()
@@ -135,13 +143,13 @@ class RentLedgerViewModel(
         selectedPeriod,
         selectedFilter,
         searchQuery,
-        analyticsControls,
+        analyticsAndPrefs,
     ) { stream: LedgerStreamState,
         period: YearMonthKey,
         filter: RentRollFilter,
         query: String,
-        controls: Pair<AnalyticsRange, String?> ->
-        val (range, propFilterId) = controls
+        controls: Triple<AnalyticsRange, String?, AppPreferences> ->
+        val (range, propFilterId, prefs) = controls
         when (stream) {
             is LedgerStreamState.Loading -> RentLedgerUiState(
                 isLoading = true,
@@ -153,6 +161,7 @@ class RentLedgerViewModel(
                     anchorPeriod = period,
                     selectedPropertyId = propFilterId,
                 ),
+                preferences = prefs,
             )
             is LedgerStreamState.Error -> RentLedgerUiState(
                 isLoading = false,
@@ -165,11 +174,17 @@ class RentLedgerViewModel(
                     anchorPeriod = period,
                     selectedPropertyId = propFilterId,
                 ),
+                preferences = prefs,
             )
             is LedgerStreamState.Ready -> {
                 val snapshot = stream.snapshot
                 val today = LedgerDate.today()
-                val rentRollAll = RentLedgerRepository.computeRentRoll(snapshot, period, today)
+                val rentRollAll = RentLedgerRepository.computeRentRoll(
+                    snapshot = snapshot,
+                    period = period,
+                    today = today,
+                    dueSoonWindowDays = prefs.dueSoonWindowDays,
+                )
                 val filteredRoll = when (filter) {
                     RentRollFilter.ALL -> rentRollAll
                     RentRollFilter.OVERDUE -> rentRollAll.filter { it.status == RentStatus.OVERDUE }
@@ -195,8 +210,16 @@ class RentLedgerViewModel(
                     }
                 }
                 val summary = RentLedgerRepository.computeSummary(snapshot, rentRollAll, period)
-                val overdueAlerts = RentLedgerRepository.computeOverdueAndDueSoonAlerts(snapshot, today)
-                val expiringLeases = RentLedgerRepository.computeExpiringLeaseAlerts(snapshot, today)
+                val overdueAlerts = RentLedgerRepository.computeOverdueAndDueSoonAlerts(
+                    snapshot = snapshot,
+                    today = today,
+                    dueSoonWindowDays = prefs.dueSoonWindowDays,
+                )
+                val expiringLeases = RentLedgerRepository.computeExpiringLeaseAlerts(
+                    snapshot = snapshot,
+                    today = today,
+                    leaseExpiryWindowDays = prefs.leaseExpiryWindowDays,
+                )
                 val analytics = RentLedgerRepository.computeFinancialAnalytics(
                     snapshot = snapshot,
                     anchorPeriod = period,
@@ -218,6 +241,7 @@ class RentLedgerViewModel(
                     overdueAlerts = overdueAlerts,
                     expiringLeaseAlerts = expiringLeases,
                     analytics = analytics,
+                    preferences = prefs,
                 )
             }
         }
@@ -438,15 +462,54 @@ class RentLedgerViewModel(
         }
     }
 
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+    }
+
+    fun setUseDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setUseDynamicColor(enabled) }
+    }
+
+    fun setCurrency(currency: CurrencyConfig) {
+        viewModelScope.launch {
+            preferencesRepository.setCurrency(currency)
+            _events.emit(LedgerUiEvent.ShowMessage("Currency set to ${currency.code} (${currency.symbol})"))
+        }
+    }
+
+    fun setDefaultPaymentMethod(method: PaymentMethod) {
+        viewModelScope.launch { preferencesRepository.setDefaultPaymentMethod(method) }
+    }
+
+    fun setDueSoonWindowDays(days: Int) {
+        viewModelScope.launch { preferencesRepository.setDueSoonWindowDays(days) }
+    }
+
+    fun setLeaseExpiryWindowDays(days: Int) {
+        viewModelScope.launch { preferencesRepository.setLeaseExpiryWindowDays(days) }
+    }
+
+    fun setDefaultExportFormat(format: ExportFormat) {
+        viewModelScope.launch { preferencesRepository.setDefaultExportFormat(format) }
+    }
+
+    fun resetSettingsToDefaults() {
+        viewModelScope.launch {
+            preferencesRepository.resetDefaults()
+            _events.emit(LedgerUiEvent.ShowMessage("Settings restored to defaults"))
+        }
+    }
+
     companion object {
         fun factory(
             userId: String,
             repository: RentLedgerRepository,
+            preferencesRepository: AppPreferencesRepository,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return RentLedgerViewModel(userId, repository) as T
+                    return RentLedgerViewModel(userId, repository, preferencesRepository) as T
                 }
             }
     }

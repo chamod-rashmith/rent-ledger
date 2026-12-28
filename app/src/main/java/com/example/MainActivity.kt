@@ -1,8 +1,10 @@
 package com.example
 
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -27,13 +30,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.AppPreferences
+import com.example.data.AppPreferencesRepository
 import com.example.data.RentLedgerRepository
+import com.example.domain.CurrencyFormat
 import com.example.ui.RentLedgerApp
 import com.example.ui.RentLedgerViewModel
 import com.example.ui.adaptive.ProvideAdaptiveLayoutInfo
 import com.example.ui.screens.AuthScreen
 import com.example.ui.theme.RentLedgerTheme
+import com.example.ui.theme.resolveDarkTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -47,10 +55,44 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContent {
-            RentLedgerTheme {
+            val appContext = LocalContext.current.applicationContext
+            val preferencesRepository = remember(appContext) {
+                AppPreferencesRepository(appContext)
+            }
+            val appPreferences by preferencesRepository.preferencesFlow.collectAsStateWithLifecycle(
+                initialValue = AppPreferences(),
+            )
+            val isDark = resolveDarkTheme(appPreferences.themeMode)
+
+            // Keep global reactive currency in sync with persisted settings
+            SideEffect {
+                CurrencyFormat.activeCurrency = appPreferences.currency
+            }
+
+            // Keep edge-to-edge system bar icon contrast in sync with in-app theme switches
+            DisposableEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(
+                        lightScrim = AndroidColor.TRANSPARENT,
+                        darkScrim = AndroidColor.TRANSPARENT,
+                        detectDarkMode = { isDark },
+                    ),
+                    navigationBarStyle = SystemBarStyle.auto(
+                        lightScrim = AndroidColor.TRANSPARENT,
+                        darkScrim = AndroidColor.TRANSPARENT,
+                        detectDarkMode = { isDark },
+                    ),
+                )
+                onDispose {}
+            }
+
+            RentLedgerTheme(
+                themeMode = appPreferences.themeMode,
+                useDynamicColor = appPreferences.useDynamicColor,
+            ) {
                 ProvideAdaptiveLayoutInfo {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        RentLedgerRoot()
+                        RentLedgerRoot(preferencesRepository = preferencesRepository)
                         StatusBarProtection(
                             modifier = Modifier.align(Alignment.TopCenter),
                         )
@@ -88,7 +130,9 @@ private fun StatusBarProtection(
 }
 
 @Composable
-private fun RentLedgerRoot() {
+private fun RentLedgerRoot(
+    preferencesRepository: AppPreferencesRepository,
+) {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -114,6 +158,7 @@ private fun RentLedgerRoot() {
                 factory = RentLedgerViewModel.factory(
                     userId = uid,
                     repository = repository,
+                    preferencesRepository = preferencesRepository,
                 ),
             )
             RentLedgerApp(

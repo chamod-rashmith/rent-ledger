@@ -75,6 +75,7 @@ import kotlinx.coroutines.withContext
 fun ExportReportSheet(
     uiState: RentLedgerUiState,
     initialReportType: ExportReportType,
+    initialFormat: ExportFormat = ExportFormat.FORMATTED_SUMMARY,
     landlordName: String?,
     onDismiss: () -> Unit,
     onExportMessage: (String) -> Unit,
@@ -84,7 +85,8 @@ fun ExportReportSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var reportType by rememberSaveable(initialReportType) { mutableStateOf(initialReportType) }
-    var exportFormat by rememberSaveable { mutableStateOf(ExportFormat.FORMATTED_SUMMARY) }
+    var exportFormat by rememberSaveable(initialFormat) { mutableStateOf(initialFormat) }
+    val activeCurrency = com.example.domain.CurrencyFormat.activeCurrency
 
     val selectedPropertyName = remember(uiState.analytics.selectedPropertyId, uiState.properties) {
         uiState.analytics.selectedPropertyId?.let { id ->
@@ -95,6 +97,7 @@ fun ExportReportSheet(
     val generatedReport = remember(
         reportType,
         exportFormat,
+        activeCurrency,
         uiState.selectedPeriod,
         uiState.monthlySummary,
         uiState.rentRollAll,

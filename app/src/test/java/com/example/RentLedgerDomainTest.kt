@@ -1,12 +1,14 @@
 package com.example
 
 import com.example.data.LedgerSnapshot
+import com.example.data.LegalLinks
 import com.example.data.PropertyEntity
 import com.example.data.RentLedgerRepository
 import com.example.data.RentPaymentEntity
 import com.example.data.TenantLeaseEntity
 import com.example.data.UnitEntity
 import com.example.domain.AnalyticsRange
+import com.example.domain.CurrencyConfig
 import com.example.domain.CurrencyFormat
 import com.example.domain.ExportFormat
 import com.example.domain.ExportReportType
@@ -513,5 +515,75 @@ class RentLedgerDomainTest {
         assertEquals(AdaptiveNavType.PERMANENT_DRAWER, desktopWindow.navType)
         assertTrue(desktopWindow.supportsListDetail)
         assertTrue(desktopWindow.supportsTwoColumnBento)
+    }
+
+    @Test
+    fun currencyConfig_supportsBuiltInLkrAndCustomCurrencies() {
+        assertEquals("Rs. 75,000", CurrencyFormat.formatCents(7500000L, Locale.US, CurrencyConfig.LKR))
+        assertEquals("Rs. 75,000.00", CurrencyFormat.formatCentsExact(7500000L, Locale.US, CurrencyConfig.LKR))
+        assertEquals("Rs. 75k", CurrencyFormat.formatCentsCompact(7500000L, Locale.US, CurrencyConfig.LKR))
+        assertEquals(7500050L, CurrencyFormat.parseToCents("Rs. 75,000.50", CurrencyConfig.LKR))
+
+        val myr = CurrencyConfig.custom(code = "myr", symbol = "RM", spaceAfterSymbol = true)
+        assertEquals("MYR", myr.code)
+        assertEquals("RM", myr.symbol)
+        assertTrue(myr.isCustom)
+        assertEquals("RM 1,500.50", CurrencyFormat.formatCentsExact(150050L, Locale.US, myr))
+        assertEquals("RM 2.5k", CurrencyFormat.formatCentsCompact(250000L, Locale.US, myr))
+        assertEquals(150050L, CurrencyFormat.parseToCents("RM 1,500.50", myr))
+
+        val restoredLkr = CurrencyConfig.fromStored("LKR", "Rs.", true, isCustom = false)
+        assertEquals(CurrencyConfig.LKR, restoredLkr)
+        val restoredCustom = CurrencyConfig.fromStored("CHF", "Fr.", true, isCustom = true)
+        assertTrue(restoredCustom.isCustom)
+        assertEquals("CHF", restoredCustom.code)
+        assertEquals("Fr. ", restoredCustom.prefix)
+    }
+
+    @Test
+    fun legalLinksAndAlertWindows_validateUrlsAndCustomWindows() {
+        assertFalse(LegalLinks.isConfiguredHttpUrl(""))
+        assertFalse(LegalLinks.isConfiguredHttpUrl("   "))
+        assertFalse(LegalLinks.isConfiguredHttpUrl("rentledger.app/privacy"))
+        assertTrue(LegalLinks.isConfiguredHttpUrl("https://rentledger.app/privacy"))
+        assertTrue(LegalLinks.isConfiguredHttpUrl("http://example.com/terms"))
+
+        val today = LedgerDate(2026, 12, 10)
+        val period = YearMonthKey(2026, 12)
+        val property = PropertyEntity(id = "p1", userId = "u1", name = "Palm Villa")
+        val unit = UnitEntity(
+            id = "un1",
+            userId = "u1",
+            propertyId = "p1",
+            unitLabel = "1A",
+            monthlyRentCents = 8500000L,
+            dueDayOfMonth = 16, // 6 days from Dec 10
+        )
+        val lease = TenantLeaseEntity(
+            id = "l1",
+            userId = "u1",
+            propertyId = "p1",
+            unitId = "un1",
+            tenantName = "Nimal Perera",
+            leaseStartEpochDay = LedgerDate(2026, 1, 1).toEpochDay(),
+            leaseEndEpochDay = LedgerDate(2027, 2, 20).toEpochDay(), // 72 days from Dec 10
+            active = true,
+        )
+        val snapshot = LedgerSnapshot(
+            properties = listOf(PropertySummary(property, listOf(UnitWithLease(unit, lease)))),
+            allPayments = emptyList(),
+        )
+
+        // With 3-day window, due day 16 (6 days away) is UPCOMING; with 7-day window it is DUE_SOON
+        val roll3 = RentLedgerRepository.computeRentRoll(snapshot, period, today, dueSoonWindowDays = 3)
+        val roll7 = RentLedgerRepository.computeRentRoll(snapshot, period, today, dueSoonWindowDays = 7)
+        assertEquals(RentStatus.UPCOMING, roll3.first().status)
+        assertEquals(RentStatus.DUE_SOON, roll7.first().status)
+
+        // With 60-day lease warning window, 72 days away is NOT alerted; with 90-day window it IS alerted
+        assertTrue(RentLedgerRepository.computeExpiringLeaseAlerts(snapshot, today, leaseExpiryWindowDays = 60).isEmpty())
+        val alerts90 = RentLedgerRepository.computeExpiringLeaseAlerts(snapshot, today, leaseExpiryWindowDays = 90)
+        assertEquals(1, alerts90.size)
+        assertEquals(72, alerts90.first().daysRemaining)
     }
 }

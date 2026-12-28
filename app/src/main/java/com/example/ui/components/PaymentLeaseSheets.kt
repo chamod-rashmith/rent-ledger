@@ -78,6 +78,7 @@ import com.example.ui.theme.LedgerNumberSmallStyle
 fun RecordPaymentSheet(
     entry: RentRollEntry,
     initialAmountCents: Long? = null,
+    defaultPaymentMethod: PaymentMethod = PaymentMethod.BANK_TRANSFER,
     onDismiss: () -> Unit,
     onSave: (
         amountPaidCents: Long,
@@ -88,11 +89,11 @@ fun RecordPaymentSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val defaultAmount = initialAmountCents ?: if (entry.remainingCents > 0L) entry.remainingCents else entry.expectedCents
-    val entryKey = "${entry.lease.id}_${entry.billingPeriod}_${initialAmountCents}"
+    val entryKey = "${entry.lease.id}_${entry.billingPeriod}_${initialAmountCents}_${defaultPaymentMethod.name}"
     var amountText by rememberSaveable(entryKey) {
         mutableStateOf(CurrencyFormat.centsToInputString(defaultAmount))
     }
-    var paymentMethod by rememberSaveable(entryKey) { mutableStateOf(PaymentMethod.BANK_TRANSFER) }
+    var paymentMethod by rememberSaveable(entryKey) { mutableStateOf(defaultPaymentMethod) }
     var paidDate by rememberSaveable(entryKey, stateSaver = LedgerDateSaver) {
         mutableStateOf(LedgerDate.today())
     }

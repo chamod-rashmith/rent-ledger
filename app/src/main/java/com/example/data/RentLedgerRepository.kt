@@ -617,6 +617,7 @@ class RentLedgerRepository(
             snapshot: LedgerSnapshot,
             period: YearMonthKey,
             today: LedgerDate = LedgerDate.today(),
+            dueSoonWindowDays: Int = DUE_SOON_WINDOW_DAYS,
         ): List<RentRollEntry> {
             val periodPaymentsByLease = snapshot.allPayments
                 .filter { it.billingYear == period.year && it.billingMonth == period.month }
@@ -648,7 +649,7 @@ class RentLedgerRepository(
                         paidCents > 0L && daysDiff < 0 -> RentStatus.OVERDUE
                         paidCents > 0L -> RentStatus.PARTIAL
                         daysDiff < 0 -> RentStatus.OVERDUE
-                        daysDiff <= DUE_SOON_WINDOW_DAYS -> RentStatus.DUE_SOON
+                        daysDiff <= dueSoonWindowDays -> RentStatus.DUE_SOON
                         else -> RentStatus.UPCOMING
                     }
 
@@ -715,15 +716,16 @@ class RentLedgerRepository(
         fun computeOverdueAndDueSoonAlerts(
             snapshot: LedgerSnapshot,
             today: LedgerDate = LedgerDate.today(),
+            dueSoonWindowDays: Int = DUE_SOON_WINDOW_DAYS,
         ): List<OverdueRentAlert> {
             val currentPeriod = today.yearMonth()
             val prevPeriod = currentPeriod.previous()
 
-            val currentAlerts = computeRentRoll(snapshot, currentPeriod, today)
+            val currentAlerts = computeRentRoll(snapshot, currentPeriod, today, dueSoonWindowDays)
                 .filter { it.remainingCents > 0L && (it.status == RentStatus.OVERDUE || it.status == RentStatus.DUE_SOON) }
                 .map { OverdueRentAlert(entry = it, isOverdue = it.status == RentStatus.OVERDUE) }
 
-            val prevOverdueAlerts = computeRentRoll(snapshot, prevPeriod, today)
+            val prevOverdueAlerts = computeRentRoll(snapshot, prevPeriod, today, dueSoonWindowDays)
                 .filter { it.remainingCents > 0L && it.status == RentStatus.OVERDUE }
                 .map { OverdueRentAlert(entry = it, isOverdue = true) }
 
@@ -737,6 +739,7 @@ class RentLedgerRepository(
         fun computeExpiringLeaseAlerts(
             snapshot: LedgerSnapshot,
             today: LedgerDate = LedgerDate.today(),
+            leaseExpiryWindowDays: Int = LEASE_EXPIRY_WINDOW_DAYS,
         ): List<ExpiringLeaseAlert> {
             val alerts = mutableListOf<ExpiringLeaseAlert>()
             for (propSummary in snapshot.properties) {
@@ -744,7 +747,7 @@ class RentLedgerRepository(
                     val lease = unitWithLease.activeLease ?: continue
                     val endDate = LedgerDate.fromEpochDay(lease.leaseEndEpochDay)
                     val daysRemaining = LedgerDate.daysBetween(today, endDate).toInt()
-                    if (daysRemaining <= LEASE_EXPIRY_WINDOW_DAYS) {
+                    if (daysRemaining <= leaseExpiryWindowDays) {
                         alerts.add(
                             ExpiringLeaseAlert(
                                 property = propSummary.property,

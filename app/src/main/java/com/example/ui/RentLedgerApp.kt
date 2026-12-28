@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -117,6 +118,7 @@ import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.PropertiesScreen
 import com.example.ui.screens.PropertyDetailScreen
 import com.example.ui.screens.RentRollScreen
+import com.example.ui.screens.SettingsScreen
 import kotlinx.coroutines.launch
 
 const val ROUTE_OVERVIEW = "overview"
@@ -125,6 +127,7 @@ const val ROUTE_RENT_ROLL = "rent_roll"
 const val ROUTE_ANALYTICS = "analytics"
 const val ROUTE_ALERTS = "alerts"
 const val ROUTE_PROPERTY_DETAIL = "property_detail/{propertyId}"
+const val ROUTE_SETTINGS = "settings"
 
 private data class TopLevelDestination(
     val route: String,
@@ -306,6 +309,13 @@ fun RentLedgerApp(
     val openAddProperty: () -> Unit = {
         editingPropertyId = null
         showPropertySheet = true
+    }
+
+    val openSettingsDestination: () -> Unit = {
+        fabMenuExpanded = false
+        navController.navigate(ROUTE_SETTINGS) {
+            launchSingleTop = true
+        }
     }
 
     val mainContent: @Composable (PaddingValues) -> Unit = { scaffoldPadding ->
@@ -507,6 +517,30 @@ fun RentLedgerApp(
                     contentPadding = scaffoldPadding,
                 )
             }
+
+            composable(ROUTE_SETTINGS) {
+                SettingsScreen(
+                    preferences = uiState.preferences,
+                    onBack = { navController.popBackStack() },
+                    onSelectThemeMode = viewModel::setThemeMode,
+                    onToggleDynamicColor = viewModel::setUseDynamicColor,
+                    onSelectCurrency = viewModel::setCurrency,
+                    onSelectDefaultPaymentMethod = viewModel::setDefaultPaymentMethod,
+                    onSelectDueSoonDays = viewModel::setDueSoonWindowDays,
+                    onSelectLeaseExpiryDays = viewModel::setLeaseExpiryWindowDays,
+                    onSelectDefaultExportFormat = viewModel::setDefaultExportFormat,
+                    onResetDefaults = viewModel::resetSettingsToDefaults,
+                    onShowMessage = { msg ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = msg,
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    },
+                    contentPadding = scaffoldPadding,
+                )
+            }
         }
     }
 
@@ -602,6 +636,24 @@ fun RentLedgerApp(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.weight(1f))
+                            NavigationDrawerItem(
+                                selected = currentRoute == ROUTE_SETTINGS,
+                                onClick = openSettingsDestination,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Settings,
+                                        contentDescription = null,
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.settings_title)) },
+                                colors = NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                ),
+                                modifier = Modifier.testTag("drawer_settings_item"),
+                            )
                         }
                     }
                     VerticalDivider(
@@ -672,6 +724,26 @@ fun RentLedgerApp(
                                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 ),
                                 modifier = Modifier.testTag(dest.testTag),
+                            )
+                        }
+                        if (adaptive.heightClass != com.example.ui.adaptive.HeightSizeClass.COMPACT) {
+                            Spacer(modifier = Modifier.weight(1f))
+                            NavigationRailItem(
+                                selected = currentRoute == ROUTE_SETTINGS,
+                                onClick = openSettingsDestination,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Settings,
+                                        contentDescription = stringResource(R.string.settings_title),
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.settings_title)) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                ),
+                                modifier = Modifier.testTag("rail_settings_item"),
                             )
                         }
                     }
@@ -866,6 +938,7 @@ fun RentLedgerApp(
             photoUrl = userPhotoUrl,
             propertyCount = uiState.monthlySummary.totalProperties,
             unitCount = uiState.monthlySummary.totalUnits,
+            onOpenSettings = openSettingsDestination,
             onDismiss = { showAccountSheet = false },
         )
     }
@@ -875,6 +948,7 @@ fun RentLedgerApp(
         ExportReportSheet(
             uiState = uiState,
             initialReportType = activeExportType,
+            initialFormat = uiState.preferences.defaultExportFormat,
             landlordName = userDisplayName,
             onDismiss = { exportSheetTypeName = null },
             onExportMessage = { msg ->
@@ -916,6 +990,7 @@ fun RentLedgerApp(
         RecordPaymentSheet(
             entry = activePaymentRequest.entry,
             initialAmountCents = activePaymentRequest.initialAmountCents,
+            defaultPaymentMethod = uiState.preferences.defaultPaymentMethod,
             onDismiss = { paymentSheetRequest = null },
             onSave = { amountCents, paidDateDay, method, note ->
                 viewModel.recordPayment(

@@ -45,7 +45,7 @@ data class LedgerSnapshot(
 
 class RentLedgerRepository(
     private val db: FirebaseFirestore,
-) {
+) : RentLedgerDataSource {
     // CRITICAL: Always initialize with the named database from R.string.firestore_database_id
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -72,7 +72,7 @@ class RentLedgerRepository(
     private fun paymentsCollection(uid: String) =
         db.collection("users").document(uid).collection("payments")
 
-    fun observeLedgerSnapshot(userId: String): Flow<LedgerSnapshot> = flow {
+    override fun observeLedgerSnapshot(userId: String): Flow<LedgerSnapshot> = flow {
         require(userId.isNotBlank()) { "Authenticated userId is required to observe RentLedger." }
         emitAll(
             combine(
@@ -168,7 +168,7 @@ class RentLedgerRepository(
         throw error
     }
 
-    suspend fun saveProperty(
+    override suspend fun saveProperty(
         id: String?,
         name: String,
         address: String,
@@ -219,7 +219,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun deleteProperty(propertyId: String): Result<Unit> {
+    override suspend fun deleteProperty(propertyId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/properties/$propertyId"
         return try {
             val uid = requireUserId()
@@ -247,7 +247,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun saveUnit(
+    override suspend fun saveUnit(
         id: String?,
         propertyId: String,
         unitLabel: String,
@@ -306,7 +306,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun deleteUnit(unitId: String): Result<Unit> {
+    override suspend fun deleteUnit(unitId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/units/$unitId"
         return try {
             val uid = requireUserId()
@@ -332,7 +332,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun saveActiveLease(
+    override suspend fun saveActiveLease(
         existingLeaseId: String?,
         propertyId: String,
         unitId: String,
@@ -417,7 +417,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun vacateUnit(unitId: String): Result<Unit> {
+    override suspend fun vacateUnit(unitId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/leases"
         return try {
             val uid = requireUserId()
@@ -450,7 +450,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun renewLease(
+    override suspend fun renewLease(
         leaseId: String,
         unitId: String,
         leaseStartEpochDay: Long,
@@ -495,7 +495,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun recordPayment(
+    override suspend fun recordPayment(
         leaseId: String,
         unitId: String,
         propertyId: String,
@@ -573,7 +573,7 @@ class RentLedgerRepository(
         }
     }
 
-    suspend fun deletePayment(paymentId: String): Result<Unit> {
+    override suspend fun deletePayment(paymentId: String): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/payments/$paymentId"
         return try {
             val uid = requireUserId()

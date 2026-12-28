@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -44,6 +46,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -95,6 +98,7 @@ import com.example.R
 import com.example.data.PropertyEntity
 import com.example.data.RentPaymentEntity
 import com.example.data.UnitEntity
+import com.example.domain.CurrencyFormat
 import com.example.domain.ExpiringLeaseAlert
 import com.example.domain.ExportReportType
 import com.example.domain.RentRollEntry
@@ -251,6 +255,10 @@ fun RentLedgerApp(
         } else if (currentId == null && uiState.properties.isNotEmpty()) {
             selectedPropertyId = uiState.properties.first().property.id
         }
+    }
+
+    LaunchedEffect(uiState.preferences.currency) {
+        CurrencyFormat.activeCurrency = uiState.preferences.currency
     }
 
     LaunchedEffect(currentRoute) {
@@ -562,6 +570,7 @@ fun RentLedgerApp(
                         Column(
                             modifier = Modifier
                                 .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 16.dp, vertical = 16.dp),
                         ) {
                             Text(
@@ -636,7 +645,12 @@ fun RentLedgerApp(
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.height(16.dp))
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
                             NavigationDrawerItem(
                                 selected = currentRoute == ROUTE_SETTINGS,
                                 onClick = openSettingsDestination,

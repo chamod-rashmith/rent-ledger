@@ -66,9 +66,10 @@ private val Context.appPreferencesDataStore: DataStore<Preferences> by preferenc
     name = "rent_ledger_settings",
 )
 
-class AppPreferencesRepository(context: Context) {
-
-    private val dataStore = context.applicationContext.appPreferencesDataStore
+class AppPreferencesRepository(
+    private val dataStore: DataStore<Preferences>,
+) {
+    constructor(context: Context) : this(context.applicationContext.appPreferencesDataStore)
 
     val preferencesFlow: Flow<AppPreferences> = dataStore.data
         .catch { exception ->

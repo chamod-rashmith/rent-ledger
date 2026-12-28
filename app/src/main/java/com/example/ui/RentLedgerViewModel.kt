@@ -7,6 +7,7 @@ import com.example.data.AppPreferences
 import com.example.data.AppPreferencesRepository
 import com.example.data.LedgerSnapshot
 import com.example.data.PropertyEntity
+import com.example.data.RentLedgerDataSource
 import com.example.data.RentLedgerRepository
 import com.example.data.RentPaymentEntity
 import com.example.data.TenantLeaseEntity
@@ -104,7 +105,7 @@ data class RentLedgerUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class RentLedgerViewModel(
     private val userId: String,
-    private val repository: RentLedgerRepository,
+    private val repository: RentLedgerDataSource,
     private val preferencesRepository: AppPreferencesRepository,
 ) : ViewModel() {
 
@@ -503,7 +504,7 @@ class RentLedgerViewModel(
     companion object {
         fun factory(
             userId: String,
-            repository: RentLedgerRepository,
+            repository: RentLedgerDataSource,
             preferencesRepository: AppPreferencesRepository,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

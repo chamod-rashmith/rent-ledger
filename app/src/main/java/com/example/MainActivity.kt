@@ -65,8 +65,9 @@ class MainActivity : ComponentActivity() {
             val isDark = resolveDarkTheme(appPreferences.themeMode)
 
             // Keep global reactive currency in sync with persisted settings
+            val activeCurrency = appPreferences.currency
             SideEffect {
-                CurrencyFormat.activeCurrency = appPreferences.currency
+                CurrencyFormat.activeCurrency = activeCurrency
             }
 
             // Keep edge-to-edge system bar icon contrast in sync with in-app theme switches

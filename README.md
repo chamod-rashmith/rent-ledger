@@ -369,6 +369,26 @@ firebase emulators:exec --only firestore --project demo-no-project "node --test 
 
 ---
 
+## GitHub Actions CI/CD
+
+Two automated workflows are configured under `.github/workflows/`:
+
+| Workflow | File | Triggers | What It Does |
+|---|---|---|---|
+| **Android CI - Tests** | `.github/workflows/ci-tests.yml` | Push & PRs to `main`/`master`/`develop`, manual dispatch | Runs all 35 local JVM Unit, DataStore/ViewModel Integration, and Robolectric Compose UI tests (`:app:testDebugUnitTest`), publishes a Markdown summary table, and uploads HTML + JUnit XML test reports. |
+| **Android CI - Build APK** | `.github/workflows/build-apk.yml` | Push to `main`/`master`, version tags (`v*.*.*`), manual dispatch (`debug` / `release` / `both`) | Builds the Debug APK (`:app:assembleDebug`) out of the box with SHA-256 checksum and uploads it as a downloadable artifact. When signing secrets are set, also builds signed Release APK + Play Store AAB and attaches artifacts to GitHub Releases on `v*` tags. |
+
+### Optional GitHub Repository Secrets (for Signed Release APK/AAB)
+
+Debug APK builds and Tests run with **zero extra secrets** (`debug.keystore.base64` is decoded automatically). To enable signed Release APK & AAB builds, add these secrets under **Settings → Secrets and variables → Actions**:
+
+- `RELEASE_KEYSTORE_BASE64`: Base64-encoded upload keystore (`.jks`) containing key alias `upload` (`base64 -w 0 my-upload-key.jks`).
+- `STORE_PASSWORD`: Keystore password.
+- `KEY_PASSWORD`: Key password for the `upload` alias.
+- `GOOGLE_SERVICES_JSON_BASE64` *(optional)*: Only needed if you remove `app/google-services.json` from Git tracking.
+
+---
+
 ## Tech Stack
 
 - **Language**: Kotlin `2.4.21`

@@ -73,6 +73,8 @@ import com.example.ui.RentLedgerUiState
 import com.example.ui.adaptive.AdaptiveNavType
 import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
 import com.example.ui.adaptive.addContentPadding
+import com.example.ui.components.ExpressiveBadgeShape
+import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
@@ -345,20 +347,14 @@ private fun RentCollectionChartCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(38.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.BarChart,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.BarChart,
+                    badgeShape = ExpressiveBadgeShape.COOKIE_6,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    size = 44.dp,
+                    iconSize = 21.dp,
+                )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
@@ -405,20 +401,14 @@ private fun OccupancyTrendChartCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                modifier = Modifier.size(38.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.HomeWork,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+            ExpressiveIconBadge(
+                icon = Icons.Outlined.HomeWork,
+                badgeShape = ExpressiveBadgeShape.ARCH,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.tertiary,
+                size = 44.dp,
+                iconSize = 21.dp,
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -461,20 +451,14 @@ private fun PaymentMethodsAnalyticsCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(38.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.PieChart,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+            ExpressiveIconBadge(
+                icon = Icons.Outlined.PieChart,
+                badgeShape = ExpressiveBadgeShape.FLOWER,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.secondary,
+                size = 44.dp,
+                iconSize = 21.dp,
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
@@ -605,6 +589,8 @@ private fun AnalyticsKpiGrid(
                 title = stringResource(R.string.analytics_kpi_collected_fmt, analytics.range.months),
                 value = CurrencyFormat.formatCents(analytics.totalCollectedCents),
                 icon = Icons.Outlined.Payments,
+                badgeShape = ExpressiveBadgeShape.COOKIE_7,
+                badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 accentColor = MaterialTheme.colorScheme.primary,
                 badge = analytics.collectionDeltaPercent?.let { delta ->
                     val prefix = if (delta >= 0) "+" else ""
@@ -636,12 +622,18 @@ private fun AnalyticsKpiGrid(
                         text = stringResource(R.string.analytics_kpi_collection_rate),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
+                    Spacer(modifier = Modifier.width(6.dp))
+                    ExpressiveIconBadge(
+                        icon = Icons.Outlined.CheckCircle,
+                        badgeShape = ExpressiveBadgeShape.SUNNY,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        size = 34.dp,
+                        iconSize = 18.dp,
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -665,6 +657,8 @@ private fun AnalyticsKpiGrid(
                 title = stringResource(R.string.analytics_kpi_occupancy),
                 value = "$currentOccPct%",
                 icon = Icons.Outlined.HomeWork,
+                badgeShape = ExpressiveBadgeShape.ARCH,
+                badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 accentColor = MaterialTheme.colorScheme.tertiary,
                 subtitle = "${analytics.currentOccupiedUnits}/${analytics.totalUnits} units • Avg $avgOccPct%",
                 modifier = cardModifier.testTag("analytics_kpi_occupancy"),
@@ -677,6 +671,12 @@ private fun AnalyticsKpiGrid(
                 title = stringResource(R.string.analytics_kpi_outstanding),
                 value = CurrencyFormat.formatCents(analytics.totalOutstandingCents),
                 icon = Icons.Outlined.AccountBalanceWallet,
+                badgeShape = if (hasGap) ExpressiveBadgeShape.SOFT_BURST else ExpressiveBadgeShape.GEM,
+                badgeContainerColor = if (hasGap) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                },
                 accentColor = if (hasGap) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 subtitle = if (hasGap) {
                     stringResource(R.string.analytics_kpi_outstanding_sub)
@@ -723,6 +723,8 @@ private fun KpiStatCard(
     title: String,
     value: String,
     icon: ImageVector,
+    badgeShape: ExpressiveBadgeShape,
+    badgeContainerColor: Color,
     accentColor: Color,
     subtitle: String,
     modifier: Modifier = Modifier,
@@ -747,11 +749,14 @@ private fun KpiStatCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(18.dp),
+            Spacer(modifier = Modifier.width(6.dp))
+            ExpressiveIconBadge(
+                icon = icon,
+                badgeShape = badgeShape,
+                containerColor = badgeContainerColor,
+                contentColor = accentColor,
+                size = 34.dp,
+                iconSize = 18.dp,
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -827,20 +832,14 @@ private fun PropertyPerformanceCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(38.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.Apartment,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+            ExpressiveIconBadge(
+                icon = Icons.Outlined.Apartment,
+                badgeShape = ExpressiveBadgeShape.COOKIE_4,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+                size = 44.dp,
+                iconSize = 21.dp,
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(

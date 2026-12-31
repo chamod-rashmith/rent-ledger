@@ -21,8 +21,8 @@ permissions:
   contents: read
 
 jobs:
-  unit-integration-ui-tests:
-    name: Run Unit, Integration & Compose UI Tests
+  run-tests:
+    name: Run Unit, Integration & UI Tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -49,7 +49,7 @@ jobs:
             yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
-      - name: Prepare debug keystore and Firebase config
+      - name: Prepare test build config
         shell: bash
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
@@ -75,8 +75,42 @@ jobs:
           fi
 
           if [ ! -f app/google-services.json ]; then
-            echo "::error::Missing app/google-services.json. Commit app/google-services.json or add GOOGLE_SERVICES_JSON_BASE64 in GitHub Repository Secrets."
-            exit 1
+            cat > app/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "rentledger-ci-tests",
+              "storage_bucket": "rentledger-ci-tests.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.aistudio.rentledger.mrxkqv"
+                  }
+                },
+                "oauth_client": [
+                  {
+                    "client_id": "000000000000-ci-test-web-client.apps.googleusercontent.com",
+                    "client_type": 3
+                  }
+                ],
+                "api_key": [
+                  {
+                    "current_key": "CI_TEST_PLACEHOLDER_KEY"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
           fi
 
       - name: Run full local JVM & Robolectric test suite

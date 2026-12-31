@@ -104,6 +104,8 @@ import com.example.domain.CurrencyFormat
 import com.example.domain.ExportFormat
 import com.example.domain.PaymentMethod
 import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
+import com.example.ui.components.ExpressiveBadgeShape
+import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.LedgerCard
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.LedgerNumberSmallStyle
@@ -460,26 +462,21 @@ private fun SettingsSectionHeader(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    badgeShape: ExpressiveBadgeShape = ExpressiveBadgeShape.COOKIE_6,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(42.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
+        ExpressiveIconBadge(
+            icon = icon,
+            badgeShape = badgeShape,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.primary,
+            size = 46.dp,
+            iconSize = 22.dp,
+        )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -523,6 +520,7 @@ private fun AppearanceSettingsCard(
             icon = Icons.Outlined.Palette,
             title = stringResource(R.string.settings_section_appearance),
             subtitle = stringResource(R.string.settings_section_appearance_sub),
+            badgeShape = ExpressiveBadgeShape.CLOVER_4,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -637,6 +635,7 @@ private fun CurrencySettingsCard(
             icon = Icons.Outlined.Payments,
             title = stringResource(R.string.settings_section_currency),
             subtitle = stringResource(R.string.settings_section_currency_sub),
+            badgeShape = ExpressiveBadgeShape.COOKIE_7,
             trailing = {
                 StatusPill(
                     text = "${activeCurrency.code} • ${activeCurrency.symbol}",
@@ -753,6 +752,7 @@ private fun LedgerAlertsSettingsCard(
             icon = Icons.Outlined.NotificationsActive,
             title = stringResource(R.string.settings_section_ledger),
             subtitle = stringResource(R.string.settings_section_ledger_sub),
+            badgeShape = ExpressiveBadgeShape.SOFT_BURST,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -895,6 +895,7 @@ private fun ExportsSettingsCard(
             icon = Icons.Outlined.Description,
             title = stringResource(R.string.settings_section_exports),
             subtitle = stringResource(R.string.settings_section_exports_sub),
+            badgeShape = ExpressiveBadgeShape.ARCH,
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -955,6 +956,7 @@ private fun LegalSettingsCard(
             icon = Icons.Outlined.VerifiedUser,
             title = stringResource(R.string.settings_section_legal),
             subtitle = stringResource(R.string.settings_section_legal_sub),
+            badgeShape = ExpressiveBadgeShape.COOKIE_9,
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -962,6 +964,7 @@ private fun LegalSettingsCard(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LegalLinkRow(
                 icon = Icons.Outlined.PrivacyTip,
+                badgeShape = ExpressiveBadgeShape.COOKIE_4,
                 title = privacyTitle,
                 subtitle = stringResource(R.string.settings_privacy_policy_sub),
                 url = LegalLinks.PRIVACY_POLICY_URL,
@@ -970,6 +973,7 @@ private fun LegalSettingsCard(
             )
             LegalLinkRow(
                 icon = Icons.Outlined.Gavel,
+                badgeShape = ExpressiveBadgeShape.GEM,
                 title = termsTitle,
                 subtitle = stringResource(R.string.settings_terms_of_service_sub),
                 url = LegalLinks.TERMS_OF_SERVICE_URL,
@@ -978,6 +982,7 @@ private fun LegalSettingsCard(
             )
             LegalLinkRow(
                 icon = Icons.Outlined.Security,
+                badgeShape = ExpressiveBadgeShape.PENTAGON,
                 title = securityTitle,
                 subtitle = stringResource(R.string.settings_data_deletion_sub),
                 url = LegalLinks.DATA_DELETION_URL,
@@ -991,6 +996,7 @@ private fun LegalSettingsCard(
 @Composable
 private fun LegalLinkRow(
     icon: ImageVector,
+    badgeShape: ExpressiveBadgeShape,
     title: String,
     subtitle: String,
     url: String,
@@ -1014,11 +1020,13 @@ private fun LegalLinkRow(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
+            ExpressiveIconBadge(
+                icon = icon,
+                badgeShape = badgeShape,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+                size = 38.dp,
+                iconSize = 19.dp,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,15 +35,18 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -50,9 +54,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.domain.PropertyType
 import com.example.domain.RentStatus
 import com.example.domain.YearMonthKey
 
@@ -88,6 +94,73 @@ fun LedgerCard(
             Column(
                 modifier = Modifier.padding(18.dp),
                 content = content,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+enum class ExpressiveBadgeShape {
+    COOKIE_4,
+    COOKIE_6,
+    COOKIE_7,
+    COOKIE_9,
+    CLOVER_4,
+    SOFT_BURST,
+    SUNNY,
+    FLOWER,
+    GEM,
+    ARCH,
+    PENTAGON,
+    ;
+
+    @Composable
+    fun toComposeShape(): Shape = when (this) {
+        COOKIE_4 -> MaterialShapes.Cookie4Sided.toShape()
+        COOKIE_6 -> MaterialShapes.Cookie6Sided.toShape()
+        COOKIE_7 -> MaterialShapes.Cookie7Sided.toShape()
+        COOKIE_9 -> MaterialShapes.Cookie9Sided.toShape()
+        CLOVER_4 -> MaterialShapes.Clover4Leaf.toShape()
+        SOFT_BURST -> MaterialShapes.SoftBurst.toShape()
+        SUNNY -> MaterialShapes.Sunny.toShape()
+        FLOWER -> MaterialShapes.Flower.toShape()
+        GEM -> MaterialShapes.Gem.toShape()
+        ARCH -> MaterialShapes.Arch.toShape()
+        PENTAGON -> MaterialShapes.Pentagon.toShape()
+    }
+}
+
+fun PropertyType.expressiveBadgeShape(): ExpressiveBadgeShape = when (this) {
+    PropertyType.APARTMENT -> ExpressiveBadgeShape.COOKIE_4
+    PropertyType.HOUSE -> ExpressiveBadgeShape.ARCH
+    PropertyType.DUPLEX -> ExpressiveBadgeShape.CLOVER_4
+    PropertyType.STUDIO -> ExpressiveBadgeShape.PENTAGON
+    PropertyType.COMMERCIAL -> ExpressiveBadgeShape.GEM
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveIconBadge(
+    icon: ImageVector,
+    badgeShape: ExpressiveBadgeShape = ExpressiveBadgeShape.COOKIE_6,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.primary,
+    size: Dp = 44.dp,
+    iconSize: Dp = 22.dp,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = badgeShape.toComposeShape(),
+        color = containerColor,
+        modifier = modifier.size(size),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = contentColor,
+                modifier = Modifier.size(iconSize),
             )
         }
     }

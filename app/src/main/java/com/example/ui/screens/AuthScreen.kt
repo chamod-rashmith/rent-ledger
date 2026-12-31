@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
@@ -67,6 +66,8 @@ import com.example.auth.onGoogleSignInClicked
 import com.example.ui.adaptive.HeightSizeClass
 import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
 import com.example.ui.adaptive.WidthSizeClass
+import com.example.ui.components.ExpressiveBadgeShape
+import com.example.ui.components.ExpressiveIconBadge
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -291,16 +292,19 @@ private fun AuthSignInContent(
         ) {
             AuthFeatureRow(
                 icon = Icons.Outlined.CloudDone,
+                badgeShape = ExpressiveBadgeShape.CLOVER_4,
                 title = stringResource(R.string.auth_feature_sync_title),
                 body = stringResource(R.string.auth_feature_sync_body),
             )
             AuthFeatureRow(
                 icon = Icons.Outlined.OfflinePin,
+                badgeShape = ExpressiveBadgeShape.SUNNY,
                 title = stringResource(R.string.auth_feature_offline_title),
                 body = stringResource(R.string.auth_feature_offline_body),
             )
             AuthFeatureRow(
                 icon = Icons.Outlined.Lock,
+                badgeShape = ExpressiveBadgeShape.COOKIE_9,
                 title = stringResource(R.string.auth_feature_private_title),
                 body = stringResource(R.string.auth_feature_private_body),
             )
@@ -380,24 +384,19 @@ private fun AuthSignInContent(
 @Composable
 private fun AuthFeatureRow(
     icon: ImageVector,
+    badgeShape: ExpressiveBadgeShape,
     title: String,
     body: String,
 ) {
     Row(verticalAlignment = Alignment.Top) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(40.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        ExpressiveIconBadge(
+            icon = icon,
+            badgeShape = badgeShape,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.primary,
+            size = 44.dp,
+            iconSize = 21.dp,
+        )
         Spacer(modifier = Modifier.width(12.dp))
         Column {
             Text(

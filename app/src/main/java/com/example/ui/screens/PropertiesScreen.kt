@@ -45,10 +45,12 @@ import com.example.ui.RentLedgerUiState
 import com.example.ui.adaptive.AdaptiveNavType
 import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
 import com.example.ui.adaptive.addContentPadding
+import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
 import com.example.ui.components.StatusPill
+import com.example.ui.components.expressiveBadgeShape
 import com.example.ui.theme.LedgerNumberMediumStyle
 
 @Composable
@@ -201,20 +203,15 @@ private fun PropertyPortfolioCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(52.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Apartment,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                }
+                val propertyType = PropertyType.fromStored(summary.property.propertyType)
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.Apartment,
+                    badgeShape = propertyType.expressiveBadgeShape(),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    size = 52.dp,
+                    iconSize = 25.dp,
+                )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column {
                     Text(

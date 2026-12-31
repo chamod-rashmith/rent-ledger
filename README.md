@@ -29,7 +29,7 @@
 - [Zero-Trust Security Rules (`firestore.rules`)](#zero-trust-security-rules-firestorerules)
 - [Complete Setup Guide](#complete-setup-guide)
 - [Testing & Verification](#testing--verification)
-- [GitHub Actions CI/CD](#github-actions-cicd)
+- [GitHub Actions CI](#github-actions-ci)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Privacy & Permissions](#privacy--permissions)
@@ -95,7 +95,7 @@ Built with **Compose BOM `2026.12.00`** (Material 3 `1.5.0`) using `MaterialExpr
   - `SplitButtonLayout` for primary payment logging paired with quick secondary actions
   - `HorizontalFloatingToolbar` (scroll-responsive) on Property Detail
   - `FloatingActionButtonMenu` + `ToggleFloatingActionButton` on Overview
-  - Shape-morphing `ButtonDefaults.shapes()` and `IconButtonDefaults.shapes()`
+  - Shape-morphing `ButtonDefaults.shapes()`, `IconButtonDefaults.shapes()`, and **`MaterialShapes` icon badges** (`ExpressiveIconBadge`: Cookie 4/6/7/9-sided, Clover 4-leaf, Soft Burst, Sunny, Flower, Arch, Gem, Pentagon) across cards and sheets
 - **Fully Adaptive & Edge-to-Edge**: Mandatory `enableEdgeToEdge()`, safe-area `WindowInsets`, `48.dp` minimum touch targets, custom adaptive launcher icon, and canonical multi-form-factor layouts:
   - **Compact (Phones)**: Bottom `NavigationBar` + stacked single-column cards
   - **Medium (Foldables / Small Tablets)**: Side `NavigationRail` + 2-column grids
@@ -392,23 +392,15 @@ firebase emulators:exec --only firestore --project demo-no-project "node --test 
 
 ---
 
-## GitHub Actions CI/CD
+## GitHub Actions CI
 
-Two automated workflows are configured under `.github/workflows/` (with automatic Gradle `9.3.1` fallback if `gradle-wrapper.jar` is absent):
+An automated test workflow is configured under `.github/workflows/ci-tests.yml` (with automatic Gradle `9.3.1` setup and zero-secret fallback for CI test runs):
 
 | Workflow | File | Triggers | What It Does |
 |---|---|---|---|
 | **Android CI - Tests** | `.github/workflows/ci-tests.yml` | Push & PRs to `main`/`master`/`develop`, manual dispatch | Runs all 40 local JVM Unit, DataStore/ViewModel Integration, Notification, and Robolectric Compose UI tests (`:app:testDebugUnitTest`), publishes a Markdown summary table, and uploads HTML + JUnit XML test reports. |
-| **Android CI - Build APK** | `.github/workflows/build-apk.yml` | Push to `main`/`master`, version tags (`v*.*.*`), manual dispatch (`debug` / `release` / `both`) | Builds the Debug APK (`:app:assembleDebug`) out of the box with SHA-256 checksum and uploads it as a downloadable artifact. When signing secrets are set, also builds signed Release APK + Play Store AAB and attaches artifacts to GitHub Releases on `v*` tags. |
 
-### Optional GitHub Repository Secrets (for Signed Release APK/AAB)
-
-Debug APK builds and Tests run with **zero extra secrets** when `app/google-services.json` is in the repository (`debug.keystore.base64` is decoded automatically). To enable signed Release APK & AAB builds, add these secrets under **Settings → Secrets and variables → Actions**:
-
-- `RELEASE_KEYSTORE_BASE64`: Base64-encoded upload keystore (`.jks`) containing key alias `upload` (`base64 -w 0 my-upload-key.jks`).
-- `STORE_PASSWORD`: Keystore password.
-- `KEY_PASSWORD`: Key password for the `upload` alias.
-- `GOOGLE_SERVICES_JSON_BASE64` *(optional)*: Only needed if `app/google-services.json` is excluded from Git tracking.
+No GitHub repository secrets are required for CI test runs.
 
 ---
 
@@ -429,8 +421,7 @@ Debug APK builds and Tests run with **zero extra secrets** when `app/google-serv
 
 ```text
 ├── .github/workflows/
-│   ├── ci-tests.yml                         # Automated JVM & Robolectric test suite CI
-│   └── build-apk.yml                        # Automated Debug/Release APK & GitHub Release CD
+│   └── ci-tests.yml                         # Automated JVM & Robolectric test suite CI
 ├── firebase-blueprint.json                  # Firestore schema intermediate representation
 ├── firebase.json                            # Single-database Firestore rules & emulator config (port 8085)
 ├── firestore.rules                          # Zero-Trust per-user Firestore security rules

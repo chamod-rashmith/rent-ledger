@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +69,8 @@ import com.example.ui.RentLedgerUiState
 import com.example.ui.adaptive.AdaptiveNavType
 import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
 import com.example.ui.adaptive.addContentPadding
+import com.example.ui.components.ExpressiveBadgeShape
+import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
@@ -139,20 +140,14 @@ fun AlertsScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.NotificationsActive,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
+                        ExpressiveIconBadge(
+                            icon = Icons.Outlined.NotificationsActive,
+                            badgeShape = ExpressiveBadgeShape.SUNNY,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            size = 44.dp,
+                            iconSize = 21.dp,
+                        )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(
                             modifier = Modifier.weight(1f),
@@ -290,13 +285,15 @@ private fun RentAlertCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.WarningAmber,
-                    contentDescription = null,
-                    tint = if (alert.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(22.dp),
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.WarningAmber,
+                    badgeShape = if (alert.isOverdue) ExpressiveBadgeShape.SOFT_BURST else ExpressiveBadgeShape.COOKIE_7,
+                    containerColor = badgeBg,
+                    contentColor = if (alert.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                    size = 44.dp,
+                    iconSize = 21.dp,
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = "${entry.property.name} • ${entry.unit.unitLabel}",
@@ -480,13 +477,15 @@ private fun LeaseExpiryAlertCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.EventBusy,
-                    contentDescription = null,
-                    tint = if (alert.isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(22.dp),
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.EventBusy,
+                    badgeShape = if (alert.isUrgent) ExpressiveBadgeShape.SOFT_BURST else ExpressiveBadgeShape.COOKIE_9,
+                    containerColor = badgeBg,
+                    contentColor = if (alert.isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+                    size = 44.dp,
+                    iconSize = 21.dp,
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = "${alert.property.name} • ${alert.unit.unitLabel}",

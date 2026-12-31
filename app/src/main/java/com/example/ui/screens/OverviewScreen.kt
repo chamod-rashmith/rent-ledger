@@ -70,12 +70,15 @@ import com.example.ui.RentLedgerUiState
 import com.example.ui.adaptive.AdaptiveNavType
 import com.example.ui.adaptive.LocalAdaptiveLayoutInfo
 import com.example.ui.adaptive.addContentPadding
+import com.example.ui.components.ExpressiveBadgeShape
+import com.example.ui.components.ExpressiveIconBadge
 import com.example.ui.components.ExpressiveLoadingState
 import com.example.ui.components.IllustratedEmptyState
 import com.example.ui.components.LedgerCard
 import com.example.ui.components.MonthSelectorBar
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.StatusPill
+import com.example.ui.components.expressiveBadgeShape
 import com.example.ui.theme.LedgerNumberHeroStyle
 import com.example.ui.theme.LedgerNumberMediumStyle
 import com.example.ui.theme.LedgerNumberSmallStyle
@@ -157,11 +160,13 @@ fun OverviewScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CloudOff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(24.dp),
+                            ExpressiveIconBadge(
+                                icon = Icons.Outlined.CloudOff,
+                                badgeShape = ExpressiveBadgeShape.SOFT_BURST,
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.error,
+                                size = 42.dp,
+                                iconSize = 21.dp,
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -442,20 +447,14 @@ private fun OverviewAnalyticsEntryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.BarChart,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.BarChart,
+                    badgeShape = ExpressiveBadgeShape.CLOVER_4,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.tertiary,
+                    size = 46.dp,
+                    iconSize = 22.dp,
+                )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
@@ -495,11 +494,13 @@ private fun OverviewAllClearCard(modifier: Modifier = Modifier) {
         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Outlined.CheckCircle,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(26.dp),
+            ExpressiveIconBadge(
+                icon = Icons.Outlined.CheckCircle,
+                badgeShape = ExpressiveBadgeShape.SUNNY,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+                size = 42.dp,
+                iconSize = 21.dp,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
@@ -800,13 +801,19 @@ private fun OverviewOverdueAlertCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.WarningAmber,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp),
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.WarningAmber,
+                    badgeShape = if (alert.isOverdue) ExpressiveBadgeShape.SOFT_BURST else ExpressiveBadgeShape.COOKIE_7,
+                    containerColor = if (alert.isOverdue) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                    contentColor = accent,
+                    size = 42.dp,
+                    iconSize = 20.dp,
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = "${alert.entry.property.name} • ${alert.entry.unit.unitLabel}",
@@ -880,13 +887,19 @@ private fun OverviewExpiringLeaseCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.EventBusy,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp),
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.EventBusy,
+                    badgeShape = if (alert.isUrgent) ExpressiveBadgeShape.SOFT_BURST else ExpressiveBadgeShape.COOKIE_9,
+                    containerColor = if (alert.isUrgent) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                    contentColor = accent,
+                    size = 42.dp,
+                    iconSize = 20.dp,
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = "${alert.property.name} • ${alert.unit.unitLabel}",
@@ -936,20 +949,15 @@ private fun OverviewPropertyRowCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Apartment,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
+                val propertyType = PropertyType.fromStored(summary.property.propertyType)
+                ExpressiveIconBadge(
+                    icon = Icons.Outlined.Apartment,
+                    badgeShape = propertyType.expressiveBadgeShape(),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    size = 48.dp,
+                    iconSize = 24.dp,
+                )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column {
                     Text(

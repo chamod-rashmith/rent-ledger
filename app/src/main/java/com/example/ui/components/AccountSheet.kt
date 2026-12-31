@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -96,10 +95,11 @@ fun AccountSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val avatarShape = ExpressiveBadgeShape.COOKIE_9.toComposeShape()
                 Surface(
-                    shape = CircleShape,
+                    shape = avatarShape,
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(58.dp),
                 ) {
                     if (!photoUrl.isNullOrBlank()) {
                         AsyncImage(
@@ -107,8 +107,8 @@ fun AccountSheet(
                             contentDescription = displayName ?: email,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape),
+                                .size(58.dp)
+                                .clip(avatarShape),
                         )
                     } else {
                         Box(contentAlignment = Alignment.Center) {
@@ -157,11 +157,13 @@ fun AccountSheet(
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CloudDone,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
+                    ExpressiveIconBadge(
+                        icon = Icons.Outlined.CloudDone,
+                        badgeShape = ExpressiveBadgeShape.CLOVER_4,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        size = 42.dp,
+                        iconSize = 21.dp,
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -205,20 +207,14 @@ fun AccountSheet(
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
+                    ExpressiveIconBadge(
+                        icon = Icons.Outlined.Settings,
+                        badgeShape = ExpressiveBadgeShape.COOKIE_6,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        size = 44.dp,
+                        iconSize = 21.dp,
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(
                         modifier = Modifier.weight(1f),

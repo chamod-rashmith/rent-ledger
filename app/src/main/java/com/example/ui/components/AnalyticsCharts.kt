@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -33,10 +32,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -69,6 +71,10 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
+
+private val ChartDashPathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+private val OccupancyYTicks = listOf("100%", "50%", "0%")
+private val OccupancyGridFractions = floatArrayOf(0f, 0.5f, 1f)
 
 /**
  * Recharts-style interactive grouped bar chart comparing monthly Expected vs Collected rent,
@@ -209,142 +215,155 @@ fun MonthlyRentCollectionBarChart(
                         CurrencyFormat.formatCents(selectedPoint.expectedCents),
                     )
 
-                    Canvas(
+                    val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
+                    val pointCount = points.size
+                    val reusableBarPath = remember { Path() }
+
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
                             .semantics { contentDescription = chartDescription }
                             .testTag("analytics_rent_bar_chart")
-                            .pointerInput(points) {
+                            .pointerInput(pointCount) {
                                 detectTapGestures { offset ->
-                                    if (points.isNotEmpty() && size.width > 0) {
-                                        val slotPx = size.width.toFloat() / points.size
-                                        val tapped = (offset.x / slotPx).toInt().coerceIn(0, points.lastIndex)
-                                        onSelectIndex(tapped)
+                                    if (pointCount > 0 && size.width > 0) {
+                                        val slotPx = size.width.toFloat() / pointCount
+                                        val tapped = (offset.x / slotPx).toInt().coerceIn(0, pointCount - 1)
+                                        currentOnSelectIndex(tapped)
+                                    }
+                                }
+                            }
+                            .drawWithCache {
+                                val topPadding = 8.dp.toPx()
+                                val bottomPadding = 4.dp.toPx()
+                                val plotHeight = (size.height - topPadding - bottomPadding).coerceAtLeast(1f)
+                                val baselineY = topPadding + plotHeight
+                                val slotWidth = size.width / pointCount
+                                val gridStrokePx = 1.dp.toPx()
+                                val baselineStrokePx = 1.5.dp.toPx()
+                                val gridMutedColor = gridColor.copy(alpha = 0.7f)
+                                val highlightInsetX = 3.dp.toPx()
+                                val highlightInsetTop = 4.dp.toPx()
+                                val highlightExtraH = 6.dp.toPx()
+                                val highlightCorner = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                                val groupWidth = (slotWidth * 0.64f).coerceAtMost(42.dp.toPx())
+                                val barGap = 3.dp.toPx()
+                                val singleBarWidth = ((groupWidth - barGap) / 2f).coerceAtLeast(6.dp.toPx())
+                                val barCorner = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                                val expectedStroke = Stroke(width = 1.dp.toPx())
+                                val expectedSelectedColor = expectedColor.copy(alpha = 0.55f)
+                                val collectedGradientBrush = Brush.verticalGradient(
+                                    colors = listOf(collectedColor, collectedLightColor),
+                                    startY = topPadding,
+                                    endY = baselineY,
+                                )
+
+                                onDrawBehind {
+                                    // CartesianGrid dashed horizontal lines
+                                    val gridSteps = 3
+                                    for (step in 0..gridSteps) {
+                                        val fraction = step.toFloat() / gridSteps.toFloat()
+                                        val y = topPadding + plotHeight * fraction
+                                        drawLine(
+                                            color = if (step == gridSteps) gridColor else gridMutedColor,
+                                            start = Offset(0f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = if (step == gridSteps) baselineStrokePx else gridStrokePx,
+                                            pathEffect = if (step == gridSteps) null else ChartDashPathEffect,
+                                        )
+                                    }
+
+                                    // Selected column cursor highlight band
+                                    val selectedLeft = safeIndex * slotWidth
+                                    drawRoundRect(
+                                        color = cursorHighlightColor,
+                                        topLeft = Offset(selectedLeft + highlightInsetX, topPadding - highlightInsetTop),
+                                        size = Size(
+                                            width = (slotWidth - highlightInsetX * 2f).coerceAtLeast(4f),
+                                            height = plotHeight + highlightExtraH,
+                                        ),
+                                        cornerRadius = highlightCorner,
+                                    )
+
+                                    // Grouped bars (Expected + Collected) with zero per-frame Path/Brush allocations
+                                    val progress = animationProgress.value
+                                    val maxCentsFloat = maxCents.toFloat()
+
+                                    for (index in points.indices) {
+                                        val point = points[index]
+                                        val centerX = index * slotWidth + slotWidth / 2f
+                                        val expectedLeft = centerX - barGap / 2f - singleBarWidth
+                                        val collectedLeft = centerX + barGap / 2f
+                                        val isSelected = index == safeIndex
+
+                                        val expectedRatio = if (maxCents > 0L) {
+                                            (point.expectedCents.toFloat() / maxCentsFloat).coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
+                                        val collectedRatio = if (maxCents > 0L) {
+                                            (point.collectedCents.toFloat() / maxCentsFloat).coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
+
+                                        val expectedHeight = plotHeight * expectedRatio * progress
+                                        val collectedHeight = plotHeight * collectedRatio * progress
+
+                                        if (expectedHeight > 0.5f) {
+                                            reusableBarPath.rewind()
+                                            reusableBarPath.addRoundRect(
+                                                RoundRect(
+                                                    rect = Rect(
+                                                        left = expectedLeft,
+                                                        top = baselineY - expectedHeight,
+                                                        right = expectedLeft + singleBarWidth,
+                                                        bottom = baselineY,
+                                                    ),
+                                                    topLeft = barCorner,
+                                                    topRight = barCorner,
+                                                    bottomLeft = CornerRadius.Zero,
+                                                    bottomRight = CornerRadius.Zero,
+                                                ),
+                                            )
+                                            drawPath(
+                                                path = reusableBarPath,
+                                                color = if (isSelected) expectedSelectedColor else expectedColor,
+                                            )
+                                            drawPath(
+                                                path = reusableBarPath,
+                                                color = expectedBorderColor,
+                                                style = expectedStroke,
+                                            )
+                                        }
+
+                                        if (collectedHeight > 0.5f) {
+                                            reusableBarPath.rewind()
+                                            reusableBarPath.addRoundRect(
+                                                RoundRect(
+                                                    rect = Rect(
+                                                        left = collectedLeft,
+                                                        top = baselineY - collectedHeight,
+                                                        right = collectedLeft + singleBarWidth,
+                                                        bottom = baselineY,
+                                                    ),
+                                                    topLeft = barCorner,
+                                                    topRight = barCorner,
+                                                    bottomLeft = CornerRadius.Zero,
+                                                    bottomRight = CornerRadius.Zero,
+                                                ),
+                                            )
+                                            if (isSelected) {
+                                                drawPath(path = reusableBarPath, color = collectedColor)
+                                            } else {
+                                                drawPath(path = reusableBarPath, brush = collectedGradientBrush)
+                                            }
+                                        }
                                     }
                                 }
                             },
-                    ) {
-                        val topPadding = 8.dp.toPx()
-                        val bottomPadding = 4.dp.toPx()
-                        val plotHeight = (size.height - topPadding - bottomPadding).coerceAtLeast(1f)
-                        val baselineY = topPadding + plotHeight
-                        val slotWidth = size.width / points.size
-                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-
-                        // CartesianGrid dashed horizontal lines
-                        val gridSteps = 3
-                        for (step in 0..gridSteps) {
-                            val fraction = step.toFloat() / gridSteps.toFloat()
-                            val y = topPadding + plotHeight * fraction
-                            drawLine(
-                                color = if (step == gridSteps) gridColor else gridColor.copy(alpha = 0.7f),
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = if (step == gridSteps) 1.5.dp.toPx() else 1.dp.toPx(),
-                                pathEffect = if (step == gridSteps) null else dashEffect,
-                            )
-                        }
-
-                        // Selected column cursor highlight band
-                        val selectedLeft = safeIndex * slotWidth
-                        drawRoundRect(
-                            color = cursorHighlightColor,
-                            topLeft = Offset(selectedLeft + 3.dp.toPx(), topPadding - 4.dp.toPx()),
-                            size = Size(
-                                width = (slotWidth - 6.dp.toPx()).coerceAtLeast(4f),
-                                height = plotHeight + 6.dp.toPx(),
-                            ),
-                            cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
-                        )
-
-                        // Grouped bars (Expected + Collected)
-                        val progress = animationProgress.value
-                        val groupWidth = (slotWidth * 0.64f).coerceAtMost(42.dp.toPx())
-                        val barGap = 3.dp.toPx()
-                        val singleBarWidth = ((groupWidth - barGap) / 2f).coerceAtLeast(6.dp.toPx())
-                        val cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-
-                        points.forEachIndexed { index, point ->
-                            val centerX = index * slotWidth + slotWidth / 2f
-                            val expectedLeft = centerX - barGap / 2f - singleBarWidth
-                            val collectedLeft = centerX + barGap / 2f
-                            val isSelected = index == safeIndex
-
-                            val expectedRatio = if (maxCents > 0L) {
-                                (point.expectedCents.toFloat() / maxCents.toFloat()).coerceIn(0f, 1f)
-                            } else {
-                                0f
-                            }
-                            val collectedRatio = if (maxCents > 0L) {
-                                (point.collectedCents.toFloat() / maxCents.toFloat()).coerceIn(0f, 1f)
-                            } else {
-                                0f
-                            }
-
-                            val expectedHeight = plotHeight * expectedRatio * progress
-                            val collectedHeight = plotHeight * collectedRatio * progress
-
-                            if (expectedHeight > 0.5f) {
-                                val rect = Rect(
-                                    left = expectedLeft,
-                                    top = baselineY - expectedHeight,
-                                    right = expectedLeft + singleBarWidth,
-                                    bottom = baselineY,
-                                )
-                                val barPath = Path().apply {
-                                    addRoundRect(
-                                        RoundRect(
-                                            rect = rect,
-                                            topLeft = cornerRadius,
-                                            topRight = cornerRadius,
-                                            bottomLeft = CornerRadius.Zero,
-                                            bottomRight = CornerRadius.Zero,
-                                        )
-                                    )
-                                }
-                                drawPath(
-                                    path = barPath,
-                                    color = if (isSelected) expectedColor.copy(alpha = 0.55f) else expectedColor,
-                                )
-                                drawPath(
-                                    path = barPath,
-                                    color = expectedBorderColor,
-                                    style = Stroke(width = 1.dp.toPx()),
-                                )
-                            }
-
-                            if (collectedHeight > 0.5f) {
-                                val rect = Rect(
-                                    left = collectedLeft,
-                                    top = baselineY - collectedHeight,
-                                    right = collectedLeft + singleBarWidth,
-                                    bottom = baselineY,
-                                )
-                                val barPath = Path().apply {
-                                    addRoundRect(
-                                        RoundRect(
-                                            rect = rect,
-                                            topLeft = cornerRadius,
-                                            topRight = cornerRadius,
-                                            bottomLeft = CornerRadius.Zero,
-                                            bottomRight = CornerRadius.Zero,
-                                        )
-                                    )
-                                }
-                                val barBrush = Brush.verticalGradient(
-                                    colors = if (isSelected) {
-                                        listOf(collectedColor, collectedColor)
-                                    } else {
-                                        listOf(collectedColor, collectedLightColor)
-                                    },
-                                    startY = rect.top,
-                                    endY = rect.bottom,
-                                )
-                                drawPath(path = barPath, brush = barBrush)
-                            }
-                        }
-                    }
+                    )
 
                     // X-axis Month Labels
                     Row(
@@ -446,8 +465,6 @@ fun MonthlyOccupancyRateChart(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        val yTicks = listOf("100%", "50%", "0%")
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -462,7 +479,7 @@ fun MonthlyOccupancyRateChart(
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End,
             ) {
-                yTicks.forEach { label ->
+                OccupancyYTicks.forEach { label ->
                     Text(
                         text = label,
                         style = LedgerNumberSmallStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
@@ -503,120 +520,148 @@ fun MonthlyOccupancyRateChart(
                         selectedPoint.totalUnits,
                     )
 
-                    Canvas(
+                    val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
+                    val pointCount = points.size
+                    val reusableBarPath = remember { Path() }
+                    val reusableLinePath = remember { Path() }
+                    val pointXs = remember(pointCount) { FloatArray(pointCount) }
+                    val pointYs = remember(pointCount) { FloatArray(pointCount) }
+
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
                             .semantics { contentDescription = occDescription }
                             .testTag("analytics_occupancy_chart")
-                            .pointerInput(points) {
+                            .pointerInput(pointCount) {
                                 detectTapGestures { offset ->
-                                    if (points.isNotEmpty() && size.width > 0) {
-                                        val slotPx = size.width.toFloat() / points.size
-                                        val tapped = (offset.x / slotPx).toInt().coerceIn(0, points.lastIndex)
-                                        onSelectIndex(tapped)
+                                    if (pointCount > 0 && size.width > 0) {
+                                        val slotPx = size.width.toFloat() / pointCount
+                                        val tapped = (offset.x / slotPx).toInt().coerceIn(0, pointCount - 1)
+                                        currentOnSelectIndex(tapped)
                                     }
                                 }
-                            },
-                    ) {
-                        val topPadding = 10.dp.toPx()
-                        val bottomPadding = 4.dp.toPx()
-                        val plotHeight = (size.height - topPadding - bottomPadding).coerceAtLeast(1f)
-                        val baselineY = topPadding + plotHeight
-                        val slotWidth = size.width / points.size
-                        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-
-                        // 0%, 50%, 100% dashed gridlines
-                        listOf(0f, 0.5f, 1f).forEach { fraction ->
-                            val y = topPadding + plotHeight * fraction
-                            drawLine(
-                                color = if (fraction == 1f) gridColor else gridColor.copy(alpha = 0.7f),
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = if (fraction == 1f) 1.5.dp.toPx() else 1.dp.toPx(),
-                                pathEffect = if (fraction == 1f) null else dashEffect,
-                            )
-                        }
-
-                        // Selected column cursor band
-                        drawRoundRect(
-                            color = highlightColor,
-                            topLeft = Offset(safeIndex * slotWidth + 3.dp.toPx(), topPadding - 4.dp.toPx()),
-                            size = Size(
-                                width = (slotWidth - 6.dp.toPx()).coerceAtLeast(4f),
-                                height = plotHeight + 6.dp.toPx(),
-                            ),
-                            cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
-                        )
-
-                        val progress = animationProgress.value
-                        val barWidth = (slotWidth * 0.44f).coerceIn(10.dp.toPx(), 26.dp.toPx())
-                        val cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
-
-                        val linePoints = mutableListOf<Offset>()
-
-                        points.forEachIndexed { index, point ->
-                            val centerX = index * slotWidth + slotWidth / 2f
-                            val barHeight = plotHeight * point.occupancyRate * progress
-                            val topY = baselineY - barHeight
-                            linePoints.add(Offset(centerX, topY))
-
-                            if (barHeight > 0.5f) {
-                                val rect = Rect(
-                                    left = centerX - barWidth / 2f,
-                                    top = topY,
-                                    right = centerX + barWidth / 2f,
-                                    bottom = baselineY,
-                                )
-                                val path = Path().apply {
-                                    addRoundRect(
-                                        RoundRect(
-                                            rect = rect,
-                                            topLeft = cornerRadius,
-                                            topRight = cornerRadius,
-                                            bottomLeft = CornerRadius.Zero,
-                                            bottomRight = CornerRadius.Zero,
-                                        )
-                                    )
-                                }
-                                drawPath(
-                                    path = path,
-                                    color = if (index == safeIndex) barSelectedColor else barColor,
-                                )
                             }
-                        }
-
-                        // Smooth occupancy trend line overlay
-                        if (linePoints.size >= 2) {
-                            val linePath = Path().apply {
-                                moveTo(linePoints.first().x, linePoints.first().y)
-                                for (i in 1 until linePoints.size) {
-                                    val prev = linePoints[i - 1]
-                                    val curr = linePoints[i]
-                                    val midX = (prev.x + curr.x) / 2f
-                                    cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
-                                }
-                            }
-                            drawPath(
-                                path = linePath,
-                                color = lineColor,
-                                style = Stroke(
+                            .drawWithCache {
+                                val topPadding = 10.dp.toPx()
+                                val bottomPadding = 4.dp.toPx()
+                                val plotHeight = (size.height - topPadding - bottomPadding).coerceAtLeast(1f)
+                                val baselineY = topPadding + plotHeight
+                                val slotWidth = size.width / pointCount
+                                val gridStrokePx = 1.dp.toPx()
+                                val baselineStrokePx = 1.5.dp.toPx()
+                                val gridMutedColor = gridColor.copy(alpha = 0.7f)
+                                val highlightInsetX = 3.dp.toPx()
+                                val highlightInsetTop = 4.dp.toPx()
+                                val highlightExtraH = 6.dp.toPx()
+                                val highlightCorner = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                                val barWidth = (slotWidth * 0.44f).coerceIn(10.dp.toPx(), 26.dp.toPx())
+                                val barCorner = CornerRadius(7.dp.toPx(), 7.dp.toPx())
+                                val trendLineStroke = Stroke(
                                     width = 2.5.dp.toPx(),
                                     cap = StrokeCap.Round,
                                     join = StrokeJoin.Round,
-                                ),
-                            )
-                        }
+                                )
+                                val selectedOuterRadius = 5.5.dp.toPx()
+                                val unselectedOuterRadius = 3.8.dp.toPx()
+                                val selectedInnerRadius = 2.5.dp.toPx()
+                                val unselectedInnerRadius = 1.8.dp.toPx()
 
-                        // Data point nodes
-                        linePoints.forEachIndexed { index, pt ->
-                            val isSelected = index == safeIndex
-                            val outerRadius = if (isSelected) 5.5.dp.toPx() else 3.8.dp.toPx()
-                            val innerRadius = if (isSelected) 2.5.dp.toPx() else 1.8.dp.toPx()
-                            drawCircle(color = lineColor, radius = outerRadius, center = pt)
-                            drawCircle(color = dotFillColor, radius = innerRadius, center = pt)
-                        }
-                    }
+                                onDrawBehind {
+                                    // 0%, 50%, 100% dashed gridlines
+                                    for (i in OccupancyGridFractions.indices) {
+                                        val fraction = OccupancyGridFractions[i]
+                                        val y = topPadding + plotHeight * fraction
+                                        drawLine(
+                                            color = if (fraction == 1f) gridColor else gridMutedColor,
+                                            start = Offset(0f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = if (fraction == 1f) baselineStrokePx else gridStrokePx,
+                                            pathEffect = if (fraction == 1f) null else ChartDashPathEffect,
+                                        )
+                                    }
+
+                                    // Selected column cursor band
+                                    drawRoundRect(
+                                        color = highlightColor,
+                                        topLeft = Offset(safeIndex * slotWidth + highlightInsetX, topPadding - highlightInsetTop),
+                                        size = Size(
+                                            width = (slotWidth - highlightInsetX * 2f).coerceAtLeast(4f),
+                                            height = plotHeight + highlightExtraH,
+                                        ),
+                                        cornerRadius = highlightCorner,
+                                    )
+
+                                    val progress = animationProgress.value
+
+                                    for (index in points.indices) {
+                                        val point = points[index]
+                                        val centerX = index * slotWidth + slotWidth / 2f
+                                        val barHeight = plotHeight * point.occupancyRate * progress
+                                        val topY = baselineY - barHeight
+                                        pointXs[index] = centerX
+                                        pointYs[index] = topY
+
+                                        if (barHeight > 0.5f) {
+                                            reusableBarPath.rewind()
+                                            reusableBarPath.addRoundRect(
+                                                RoundRect(
+                                                    rect = Rect(
+                                                        left = centerX - barWidth / 2f,
+                                                        top = topY,
+                                                        right = centerX + barWidth / 2f,
+                                                        bottom = baselineY,
+                                                    ),
+                                                    topLeft = barCorner,
+                                                    topRight = barCorner,
+                                                    bottomLeft = CornerRadius.Zero,
+                                                    bottomRight = CornerRadius.Zero,
+                                                ),
+                                            )
+                                            drawPath(
+                                                path = reusableBarPath,
+                                                color = if (index == safeIndex) barSelectedColor else barColor,
+                                            )
+                                        }
+                                    }
+
+                                    // Smooth occupancy trend line overlay
+                                    if (pointCount >= 2) {
+                                        reusableLinePath.rewind()
+                                        reusableLinePath.moveTo(pointXs[0], pointYs[0])
+                                        for (i in 1 until pointCount) {
+                                            val prevX = pointXs[i - 1]
+                                            val prevY = pointYs[i - 1]
+                                            val currX = pointXs[i]
+                                            val currY = pointYs[i]
+                                            val midX = (prevX + currX) / 2f
+                                            reusableLinePath.cubicTo(midX, prevY, midX, currY, currX, currY)
+                                        }
+                                        drawPath(
+                                            path = reusableLinePath,
+                                            color = lineColor,
+                                            style = trendLineStroke,
+                                        )
+                                    }
+
+                                    // Data point nodes
+                                    for (index in 0 until pointCount) {
+                                        val isSelected = index == safeIndex
+                                        val center = Offset(pointXs[index], pointYs[index])
+                                        drawCircle(
+                                            color = lineColor,
+                                            radius = if (isSelected) selectedOuterRadius else unselectedOuterRadius,
+                                            center = center,
+                                        )
+                                        drawCircle(
+                                            color = dotFillColor,
+                                            radius = if (isSelected) selectedInnerRadius else unselectedInnerRadius,
+                                            center = center,
+                                        )
+                                    }
+                                }
+                            },
+                    )
 
                     Row(
                         modifier = Modifier
@@ -749,13 +794,19 @@ fun PaymentMethodMixBar(
     modifier: Modifier = Modifier,
 ) {
     if (breakdowns.isEmpty()) return
-    val palette = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.secondary,
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-        MaterialTheme.colorScheme.outline,
-    )
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val palette = remember(primaryColor, tertiaryColor, secondaryColor, outlineColor) {
+        listOf(
+            primaryColor,
+            tertiaryColor,
+            secondaryColor,
+            primaryColor.copy(alpha = 0.55f),
+            outlineColor,
+        )
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(

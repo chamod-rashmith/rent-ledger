@@ -120,7 +120,7 @@ fun RentRollScreen(
         horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
         verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
     ) {
-        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "rent_roll_header") {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -214,30 +214,49 @@ fun RentRollScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    val filterCounts = remember(uiState.rentRollAll) {
+                        var overdue = 0
+                        var unpaid = 0
+                        var partial = 0
+                        var paid = 0
+                        for (entry in uiState.rentRollAll) {
+                            when (entry.status) {
+                                RentStatus.OVERDUE -> {
+                                    overdue++
+                                    unpaid++
+                                }
+                                RentStatus.DUE_SOON, RentStatus.UPCOMING -> unpaid++
+                                RentStatus.PARTIAL -> partial++
+                                RentStatus.PAID -> paid++
+                            }
+                        }
+                        intArrayOf(uiState.rentRollAll.size, overdue, unpaid, partial, paid)
+                    }
+
                     val filterItems = listOf(
                         Triple(
                             RentRollFilter.ALL,
-                            "${stringResource(R.string.rent_roll_filter_all)} (${uiState.rentRollAll.size})",
+                            "${stringResource(R.string.rent_roll_filter_all)} (${filterCounts[0]})",
                             "rent_filter_all",
                         ),
                         Triple(
                             RentRollFilter.OVERDUE,
-                            "${stringResource(R.string.rent_roll_filter_overdue)} (${uiState.rentRollAll.count { it.status == RentStatus.OVERDUE }})",
+                            "${stringResource(R.string.rent_roll_filter_overdue)} (${filterCounts[1]})",
                             "rent_filter_overdue",
                         ),
                         Triple(
                             RentRollFilter.UNPAID,
-                            "${stringResource(R.string.rent_roll_filter_unpaid)} (${uiState.rentRollAll.count { it.status == RentStatus.OVERDUE || it.status == RentStatus.DUE_SOON || it.status == RentStatus.UPCOMING }})",
+                            "${stringResource(R.string.rent_roll_filter_unpaid)} (${filterCounts[2]})",
                             "rent_filter_unpaid",
                         ),
                         Triple(
                             RentRollFilter.PARTIAL,
-                            "${stringResource(R.string.rent_roll_filter_partial)} (${uiState.rentRollAll.count { it.status == RentStatus.PARTIAL }})",
+                            "${stringResource(R.string.rent_roll_filter_partial)} (${filterCounts[3]})",
                             "rent_filter_partial",
                         ),
                         Triple(
                             RentRollFilter.PAID,
-                            "${stringResource(R.string.rent_roll_filter_paid)} (${uiState.rentRollAll.count { it.status == RentStatus.PAID }})",
+                            "${stringResource(R.string.rent_roll_filter_paid)} (${filterCounts[4]})",
                             "rent_filter_paid",
                         ),
                     )
@@ -272,7 +291,7 @@ fun RentRollScreen(
         }
 
         if (uiState.rentRollAll.isEmpty()) {
-            item(key = "empty_rent_roll", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "empty_rent_roll", span = { GridItemSpan(maxLineSpan) }, contentType = "empty_state") {
                 IllustratedEmptyState(
                     title = stringResource(R.string.rent_roll_empty_title),
                     body = stringResource(R.string.rent_roll_empty_body),
@@ -282,7 +301,7 @@ fun RentRollScreen(
                 )
             }
         } else if (uiState.rentRollFiltered.isEmpty()) {
-            item(key = "empty_filter", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "empty_filter", span = { GridItemSpan(maxLineSpan) }, contentType = "empty_state") {
                 IllustratedEmptyState(
                     title = stringResource(R.string.rent_roll_filter_empty),
                     body = uiState.selectedPeriod.formatFull(),
@@ -290,7 +309,11 @@ fun RentRollScreen(
                 )
             }
         } else {
-            items(uiState.rentRollFiltered, key = { "${it.lease.id}_${it.billingPeriod}" }) { entry ->
+            items(
+                items = uiState.rentRollFiltered,
+                key = { "${it.lease.id}_${it.billingPeriod}" },
+                contentType = { "rent_roll_card" },
+            ) { entry ->
                 RentRollRowCard(
                     entry = entry,
                     onRecordPayment = { amount -> onRecordPayment(entry, amount) },
@@ -439,7 +462,7 @@ private fun RentRollRowCard(
                                     }
                                     .testTag("rent_split_menu_${entry.lease.id}"),
                             ) {
-                                val rotation: Float by animateFloatAsState(
+                                val rotationState = animateFloatAsState(
                                     targetValue = if (menuExpanded) 180f else 0f,
                                     label = "split_chevron_rotation",
                                 )
@@ -448,7 +471,7 @@ private fun RentRollRowCard(
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(SplitButtonDefaults.TrailingIconSize)
-                                        .graphicsLayer { rotationZ = rotation },
+                                        .graphicsLayer { rotationZ = rotationState.value },
                                 )
                             }
                         },

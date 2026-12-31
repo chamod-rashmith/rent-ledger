@@ -188,7 +188,7 @@ fun PropertyDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
                 verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
             ) {
-                item(key = "property_meta", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "property_meta", span = { GridItemSpan(maxLineSpan) }, contentType = "property_meta") {
                     LedgerCard(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.fillMaxWidth(),
@@ -272,7 +272,7 @@ fun PropertyDetailScreen(
                     }
                 }
 
-                item(key = "units_header", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "units_header", span = { GridItemSpan(maxLineSpan) }, contentType = "section_header") {
                     Text(
                         text = stringResource(R.string.property_detail_units_header),
                         style = MaterialTheme.typography.titleLarge,
@@ -281,7 +281,7 @@ fun PropertyDetailScreen(
                 }
 
                 if (summary.units.isEmpty()) {
-                    item(key = "empty_units", span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "empty_units", span = { GridItemSpan(maxLineSpan) }, contentType = "empty_state") {
                         IllustratedEmptyState(
                             title = stringResource(R.string.property_detail_empty_units_title),
                             body = stringResource(R.string.property_detail_empty_units_body),
@@ -292,7 +292,11 @@ fun PropertyDetailScreen(
                         )
                     }
                 } else {
-                    items(summary.units, key = { it.unit.id }) { unitWithLease ->
+                    items(
+                        items = summary.units,
+                        key = { it.unit.id },
+                        contentType = { "unit_card" },
+                    ) { unitWithLease ->
                         UnitDetailCard(
                             propertyName = property.name,
                             unitWithLease = unitWithLease,

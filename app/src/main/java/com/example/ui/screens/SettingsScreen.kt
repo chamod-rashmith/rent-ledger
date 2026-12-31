@@ -220,7 +220,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
         ) {
             if (adaptive.supportsTwoColumnBento) {
-                item(key = "settings_bento_columns") {
+                item(key = "settings_bento_columns", contentType = "settings_bento") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -280,7 +280,7 @@ fun SettingsScreen(
                     }
                 }
             } else {
-                item(key = "appearance_card") {
+                item(key = "appearance_card", contentType = "settings_card") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         AppearanceSettingsCard(
                             themeMode = preferences.themeMode,
@@ -290,7 +290,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                item(key = "currency_card") {
+                item(key = "currency_card", contentType = "settings_card") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         CurrencySettingsCard(
                             activeCurrency = preferences.currency,
@@ -304,7 +304,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                item(key = "notifications_card") {
+                item(key = "notifications_card", contentType = "settings_card") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         NotificationsSettingsCard(
                             preferences = preferences,
@@ -316,7 +316,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                item(key = "ledger_alerts_card") {
+                item(key = "ledger_alerts_card", contentType = "settings_card") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         LedgerAlertsSettingsCard(
                             defaultPaymentMethod = preferences.defaultPaymentMethod,
@@ -328,7 +328,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                item(key = "exports_card") {
+                item(key = "exports_card", contentType = "settings_card") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         ExportsSettingsCard(
                             defaultExportFormat = preferences.defaultExportFormat,
@@ -336,7 +336,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                item(key = "legal_card") {
+                item(key = "legal_card", contentType = "settings_card") {
                     Box(modifier = Modifier.widthIn(max = 760.dp)) {
                         LegalSettingsCard(
                             onOpenLegalLink = handleLegalClick,
@@ -345,7 +345,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "reset_defaults_row") {
+            item(key = "reset_defaults_row", contentType = "reset_button") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -375,7 +375,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "app_version_footer") {
+            item(key = "app_version_footer", contentType = "version_footer") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -506,11 +506,13 @@ private fun AppearanceSettingsCard(
     onToggleDynamicColor: (Boolean) -> Unit,
 ) {
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val themeOptions = listOf(
-        Triple(ThemeMode.SYSTEM, R.string.settings_theme_system, Icons.Outlined.BrightnessAuto),
-        Triple(ThemeMode.LIGHT, R.string.settings_theme_light, Icons.Outlined.LightMode),
-        Triple(ThemeMode.DARK, R.string.settings_theme_dark, Icons.Outlined.DarkMode),
-    )
+    val themeOptions = remember {
+        listOf(
+            Triple(ThemeMode.SYSTEM, R.string.settings_theme_system, Icons.Outlined.BrightnessAuto),
+            Triple(ThemeMode.LIGHT, R.string.settings_theme_light, Icons.Outlined.LightMode),
+            Triple(ThemeMode.DARK, R.string.settings_theme_dark, Icons.Outlined.DarkMode),
+        )
+    }
 
     LedgerCard(
         modifier = Modifier.fillMaxWidth(),

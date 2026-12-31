@@ -49,6 +49,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -136,7 +137,7 @@ fun AnalyticsScreen(
         verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        item(key = "analytics_header") {
+        item(key = "analytics_header", contentType = "analytics_header") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -168,11 +169,14 @@ fun AnalyticsScreen(
                 }
 
                 if (uiState.properties.isNotEmpty()) {
+                    val propertyOptions = remember(uiState.properties) {
+                        uiState.properties.map { it.property.id to it.property.name }
+                    }
                     Spacer(modifier = Modifier.height(14.dp))
                     AnalyticsFilterControls(
                         selectedRange = analytics.range,
                         selectedPropertyId = analytics.selectedPropertyId,
-                        properties = uiState.properties.map { it.property.id to it.property.name },
+                        properties = propertyOptions,
                         onSelectRange = onSelectRange,
                         onSelectPropertyFilter = onSelectPropertyFilter,
                     )
@@ -200,7 +204,7 @@ fun AnalyticsScreen(
         }
 
         if (uiState.properties.isEmpty() || !analytics.hasPortfolioData) {
-            item(key = "analytics_empty") {
+            item(key = "analytics_empty", contentType = "empty_state") {
                 IllustratedEmptyState(
                     title = stringResource(R.string.analytics_empty_title),
                     body = stringResource(R.string.analytics_empty_body),
@@ -210,7 +214,7 @@ fun AnalyticsScreen(
                 )
             }
         } else {
-            item(key = "analytics_kpis") {
+            item(key = "analytics_kpis", contentType = "kpi_grid") {
                 AnalyticsKpiGrid(
                     analytics = analytics,
                     modifier = Modifier
@@ -220,7 +224,7 @@ fun AnalyticsScreen(
             }
 
             if (adaptive.supportsTwoColumnBento) {
-                item(key = "analytics_charts_bento_row") {
+                item(key = "analytics_charts_bento_row", contentType = "charts_bento") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -248,7 +252,7 @@ fun AnalyticsScreen(
                 val hasProps = analytics.propertyBreakdowns.isNotEmpty()
                 val hasMethods = analytics.paymentMethodBreakdowns.isNotEmpty()
                 if (hasProps || hasMethods) {
-                    item(key = "analytics_breakdowns_bento_row") {
+                    item(key = "analytics_breakdowns_bento_row", contentType = "breakdowns_bento") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -274,7 +278,7 @@ fun AnalyticsScreen(
                     }
                 }
             } else {
-                item(key = "analytics_rent_bar_chart_card") {
+                item(key = "analytics_rent_bar_chart_card", contentType = "collection_chart") {
                     RentCollectionChartCard(
                         analytics = analytics,
                         points = points,
@@ -286,7 +290,7 @@ fun AnalyticsScreen(
                     )
                 }
 
-                item(key = "analytics_occupancy_chart_card") {
+                item(key = "analytics_occupancy_chart_card", contentType = "occupancy_chart") {
                     OccupancyTrendChartCard(
                         analytics = analytics,
                         points = points,
@@ -299,7 +303,7 @@ fun AnalyticsScreen(
                 }
 
                 if (analytics.propertyBreakdowns.isNotEmpty()) {
-                    item(key = "analytics_property_breakdown") {
+                    item(key = "analytics_property_breakdown", contentType = "property_breakdown") {
                         PropertyPerformanceCard(
                             breakdowns = analytics.propertyBreakdowns,
                             rangeMonths = analytics.range.months,
@@ -312,7 +316,7 @@ fun AnalyticsScreen(
                 }
 
                 if (analytics.paymentMethodBreakdowns.isNotEmpty()) {
-                    item(key = "analytics_payment_methods") {
+                    item(key = "analytics_payment_methods", contentType = "payment_methods") {
                         PaymentMethodsAnalyticsCard(
                             analytics = analytics,
                             modifier = Modifier
@@ -575,7 +579,7 @@ private fun AnalyticsKpiGrid(
     val collectionPct = (analytics.averageCollectionRate * 100f).roundToInt()
     val currentOccPct = (analytics.currentOccupancyRate * 100f).roundToInt()
     val avgOccPct = (analytics.averageOccupancyRate * 100f).roundToInt()
-    val animatedCollection by animateFloatAsState(
+    val animatedCollection = animateFloatAsState(
         targetValue = analytics.averageCollectionRate,
         animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         label = "analytics_collection_rate",
@@ -644,7 +648,7 @@ private fun AnalyticsKpiGrid(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 LinearWavyProgressIndicator(
-                    progress = { animatedCollection },
+                    progress = { animatedCollection.value },
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.primaryContainer,

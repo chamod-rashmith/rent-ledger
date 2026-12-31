@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -84,20 +84,23 @@ class MainActivity : ComponentActivity() {
             }
 
             // Keep edge-to-edge system bar icon contrast in sync with in-app theme switches
-            DisposableEffect(isDark) {
-                enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(
-                        lightScrim = AndroidColor.TRANSPARENT,
-                        darkScrim = AndroidColor.TRANSPARENT,
-                        detectDarkMode = { isDark },
-                    ),
-                    navigationBarStyle = SystemBarStyle.auto(
-                        lightScrim = AndroidColor.TRANSPARENT,
-                        darkScrim = AndroidColor.TRANSPARENT,
-                        detectDarkMode = { isDark },
-                    ),
-                )
-                onDispose {}
+            val appliedDarkHolder = remember { arrayOfNulls<Boolean>(1) }
+            SideEffect {
+                if (appliedDarkHolder[0] != isDark) {
+                    appliedDarkHolder[0] = isDark
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(
+                            lightScrim = AndroidColor.TRANSPARENT,
+                            darkScrim = AndroidColor.TRANSPARENT,
+                            detectDarkMode = { isDark },
+                        ),
+                        navigationBarStyle = SystemBarStyle.auto(
+                            lightScrim = AndroidColor.TRANSPARENT,
+                            darkScrim = AndroidColor.TRANSPARENT,
+                            detectDarkMode = { isDark },
+                        ),
+                    )
+                }
             }
 
             RentLedgerTheme(
@@ -142,15 +145,18 @@ private fun StatusBarProtection(
             modifier = modifier
                 .fillMaxWidth()
                 .height(statusBarHeight)
-                .background(
-                    brush = Brush.verticalGradient(
+                .drawWithCache {
+                    val brush = Brush.verticalGradient(
                         colors = listOf(
                             color.copy(alpha = 0.92f),
                             color.copy(alpha = 0.65f),
                             Color.Transparent,
                         ),
-                    ),
-                ),
+                    )
+                    onDrawBehind {
+                        drawRect(brush = brush)
+                    }
+                },
         )
     }
 }

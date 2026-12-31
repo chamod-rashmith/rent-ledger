@@ -116,7 +116,7 @@ fun AlertsScreen(
         horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
         verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
     ) {
-        item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "screen_title") {
             Text(
                 text = stringResource(R.string.alerts_title),
                 style = MaterialTheme.typography.headlineMedium,
@@ -125,7 +125,7 @@ fun AlertsScreen(
         }
 
         if (!uiState.preferences.notificationsEnabled && onOpenNotificationSettings != null) {
-            item(key = "reminders_banner", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "reminders_banner", span = { GridItemSpan(maxLineSpan) }, contentType = "reminders_banner") {
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
@@ -180,7 +180,7 @@ fun AlertsScreen(
         }
 
         if (uiState.totalAlertCount == 0) {
-            item(key = "empty_alerts", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "empty_alerts", span = { GridItemSpan(maxLineSpan) }, contentType = "empty_state") {
                 IllustratedEmptyState(
                     title = stringResource(R.string.alerts_empty_title),
                     body = stringResource(R.string.alerts_empty_body),
@@ -188,7 +188,7 @@ fun AlertsScreen(
             }
         } else {
             if (uiState.overdueAlerts.isNotEmpty()) {
-                item(key = "overdue_header", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "overdue_header", span = { GridItemSpan(maxLineSpan) }, contentType = "section_header") {
                     Text(
                         text = "${stringResource(R.string.alerts_overdue_section)} (${uiState.overdueAlerts.size})",
                         style = MaterialTheme.typography.titleLarge,
@@ -196,8 +196,9 @@ fun AlertsScreen(
                     )
                 }
                 items(
-                    uiState.overdueAlerts,
+                    items = uiState.overdueAlerts,
                     key = { "alert_ov_${it.entry.lease.id}_${it.entry.billingPeriod}" },
+                    contentType = { "rent_alert_card" },
                 ) { alert ->
                     RentAlertCard(
                         alert = alert,
@@ -209,7 +210,7 @@ fun AlertsScreen(
             }
 
             if (uiState.expiringLeaseAlerts.isNotEmpty()) {
-                item(key = "lease_header", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "lease_header", span = { GridItemSpan(maxLineSpan) }, contentType = "section_header") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -223,8 +224,9 @@ fun AlertsScreen(
                     }
                 }
                 items(
-                    uiState.expiringLeaseAlerts,
+                    items = uiState.expiringLeaseAlerts,
                     key = { "alert_le_${it.lease.id}" },
+                    contentType = { "lease_alert_card" },
                 ) { alert ->
                     LeaseExpiryAlertCard(
                         alert = alert,
@@ -402,7 +404,7 @@ private fun RentAlertCard(
                             }
                             .testTag("alert_split_menu_${entry.lease.id}"),
                     ) {
-                        val rotation: Float by animateFloatAsState(
+                        val rotationState = animateFloatAsState(
                             targetValue = if (menuExpanded) 180f else 0f,
                             label = "alert_split_chevron",
                         )
@@ -411,7 +413,7 @@ private fun RentAlertCard(
                             contentDescription = null,
                             modifier = Modifier
                                 .size(SplitButtonDefaults.TrailingIconSize)
-                                .graphicsLayer { rotationZ = rotation },
+                                .graphicsLayer { rotationZ = rotationState.value },
                         )
                     }
                 },

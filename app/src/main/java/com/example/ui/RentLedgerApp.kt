@@ -70,6 +70,7 @@ import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -204,7 +205,9 @@ fun RentLedgerApp(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: ROUTE_OVERVIEW
-    val isTopLevelRoute = TopLevelDestinations.any { it.route == currentRoute }
+    val isTopLevelRoute = remember(currentRoute) {
+        TopLevelDestinations.any { it.route == currentRoute }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -259,12 +262,20 @@ fun RentLedgerApp(
         }
     }
 
-    LaunchedEffect(uiState.preferences.currency) {
-        CurrencyFormat.activeCurrency = uiState.preferences.currency
+    // Keep global currency in sync synchronously without allocating a coroutine per change
+    val activeCurrency = uiState.preferences.currency
+    SideEffect {
+        CurrencyFormat.activeCurrency = activeCurrency
     }
 
-    LaunchedEffect(currentRoute) {
-        fabMenuExpanded = false
+    val lastRouteHolder = remember { arrayOfNulls<String>(1) }
+    SideEffect {
+        if (lastRouteHolder[0] != currentRoute) {
+            lastRouteHolder[0] = currentRoute
+            if (fabMenuExpanded) {
+                fabMenuExpanded = false
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -328,15 +339,17 @@ fun RentLedgerApp(
         }
     }
 
-    LaunchedEffect(pendingDestinationRoute) {
-        when (pendingDestinationRoute) {
-            ROUTE_ALERTS, ROUTE_RENT_ROLL, ROUTE_PROPERTIES, ROUTE_ANALYTICS, ROUTE_OVERVIEW -> {
-                navigateToTab(pendingDestinationRoute)
-                onConsumePendingDestination()
-            }
-            ROUTE_SETTINGS -> {
-                openSettingsDestination()
-                onConsumePendingDestination()
+    if (pendingDestinationRoute != null) {
+        LaunchedEffect(pendingDestinationRoute) {
+            when (pendingDestinationRoute) {
+                ROUTE_ALERTS, ROUTE_RENT_ROLL, ROUTE_PROPERTIES, ROUTE_ANALYTICS, ROUTE_OVERVIEW -> {
+                    navigateToTab(pendingDestinationRoute)
+                    onConsumePendingDestination()
+                }
+                ROUTE_SETTINGS -> {
+                    openSettingsDestination()
+                    onConsumePendingDestination()
+                }
             }
         }
     }

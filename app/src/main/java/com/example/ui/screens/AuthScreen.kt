@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -221,16 +221,20 @@ private fun AuthHeroCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            val surfaceBase = MaterialTheme.colorScheme.surfaceContainerLow
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
+                    .drawWithCache {
+                        val scrimBrush = Brush.verticalGradient(
                             0.0f to Color.Transparent,
-                            0.45f to MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f),
-                            1.0f to MaterialTheme.colorScheme.surfaceContainerLow,
+                            0.45f to surfaceBase.copy(alpha = 0.72f),
+                            1.0f to surfaceBase,
                         )
-                    ),
+                        onDrawBehind {
+                            drawRect(brush = scrimBrush)
+                        }
+                    },
             )
             Column(
                 modifier = Modifier

@@ -90,7 +90,7 @@ fun PropertiesScreen(
         horizontalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
         verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
     ) {
-        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "properties_header") {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.properties_title),
@@ -140,7 +140,7 @@ fun PropertiesScreen(
         }
 
         if (uiState.properties.isEmpty()) {
-            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "empty_state") {
                 IllustratedEmptyState(
                     title = stringResource(R.string.properties_empty_title),
                     body = stringResource(R.string.properties_empty_body),
@@ -150,7 +150,7 @@ fun PropertiesScreen(
                 )
             }
         } else if (uiState.filteredProperties.isEmpty()) {
-            item(key = "no_matches", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "no_matches", span = { GridItemSpan(maxLineSpan) }, contentType = "empty_state") {
                 IllustratedEmptyState(
                     title = stringResource(R.string.properties_no_results),
                     body = stringResource(R.string.properties_search_hint),
@@ -158,7 +158,11 @@ fun PropertiesScreen(
                 )
             }
         } else {
-            items(uiState.filteredProperties, key = { it.property.id }) { summary ->
+            items(
+                items = uiState.filteredProperties,
+                key = { it.property.id },
+                contentType = { "property_card" },
+            ) { summary ->
                 val isSelected = isListDetailMaster && summary.property.id == selectedPropertyId
                 PropertyPortfolioCard(
                     summary = summary,

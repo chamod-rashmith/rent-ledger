@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,10 +43,10 @@ import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -131,7 +130,7 @@ fun OverviewScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (uiState.errorMessage != null || uiState.properties.isEmpty()) {
-            item(key = "header") {
+            item(key = "header", contentType = "header_banner") {
                 OverviewHeaderBanner(
                     totalProperties = summary.totalProperties,
                     occupiedUnits = summary.occupiedUnits,
@@ -146,7 +145,7 @@ fun OverviewScreen(
             }
 
             if (uiState.errorMessage != null) {
-                item(key = "sync_error") {
+                item(key = "sync_error", contentType = "sync_error") {
                     LedgerCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -196,7 +195,7 @@ fun OverviewScreen(
                     }
                 }
             } else {
-                item(key = "empty_portfolio") {
+                item(key = "empty_portfolio", contentType = "empty_state") {
                     IllustratedEmptyState(
                         title = stringResource(R.string.overview_empty_title),
                         body = stringResource(R.string.overview_empty_body),
@@ -208,7 +207,7 @@ fun OverviewScreen(
             }
         } else if (adaptive.supportsTwoColumnBento) {
             // Expanded / Large two-column Bento dashboard
-            item(key = "bento_hero_row") {
+            item(key = "bento_hero_row", contentType = "bento_hero") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -235,7 +234,7 @@ fun OverviewScreen(
                 }
             }
 
-            item(key = "bento_body_columns") {
+            item(key = "bento_body_columns", contentType = "bento_body") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -311,7 +310,7 @@ fun OverviewScreen(
             }
         } else {
             // Compact & Medium vertical flow
-            item(key = "header") {
+            item(key = "header", contentType = "header_banner") {
                 OverviewHeaderBanner(
                     totalProperties = summary.totalProperties,
                     occupiedUnits = summary.occupiedUnits,
@@ -325,7 +324,7 @@ fun OverviewScreen(
                 )
             }
 
-            item(key = "collection_hero") {
+            item(key = "collection_hero", contentType = "collection_hero") {
                 MonthlyCollectionHeroCard(
                     uiState = uiState,
                     onPreviousMonth = onPreviousMonth,
@@ -336,7 +335,7 @@ fun OverviewScreen(
                 )
             }
 
-            item(key = "analytics_entry_card") {
+            item(key = "analytics_entry_card", contentType = "analytics_entry") {
                 OverviewAnalyticsEntryCard(
                     uiState = uiState,
                     onOpenAnalytics = onOpenAnalytics,
@@ -346,7 +345,7 @@ fun OverviewScreen(
                 )
             }
 
-            item(key = "alerts_section_header") {
+            item(key = "alerts_section_header", contentType = "section_header") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -366,7 +365,7 @@ fun OverviewScreen(
             }
 
             if (uiState.totalAlertCount == 0) {
-                item(key = "all_clear") {
+                item(key = "all_clear", contentType = "all_clear") {
                     OverviewAllClearCard(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -375,7 +374,11 @@ fun OverviewScreen(
                 }
             } else {
                 val topOverdue = uiState.overdueAlerts.take(2)
-                items(topOverdue, key = { "ov_${it.entry.lease.id}_${it.entry.billingPeriod}" }) { alert ->
+                items(
+                    items = topOverdue,
+                    key = { "ov_${it.entry.lease.id}_${it.entry.billingPeriod}" },
+                    contentType = { "overdue_alert" },
+                ) { alert ->
                     OverviewOverdueAlertCard(
                         alert = alert,
                         onRecordPayment = { onRecordPayment(alert.entry) },
@@ -385,7 +388,11 @@ fun OverviewScreen(
                     )
                 }
                 val topLeases = uiState.expiringLeaseAlerts.take(2)
-                items(topLeases, key = { "le_${it.lease.id}" }) { alert ->
+                items(
+                    items = topLeases,
+                    key = { "le_${it.lease.id}" },
+                    contentType = { "lease_alert" },
+                ) { alert ->
                     OverviewExpiringLeaseCard(
                         alert = alert,
                         onRenewLease = { onRenewLease(alert) },
@@ -396,7 +403,7 @@ fun OverviewScreen(
                 }
             }
 
-            item(key = "portfolio_header") {
+            item(key = "portfolio_header", contentType = "section_header") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -411,7 +418,11 @@ fun OverviewScreen(
                 }
             }
 
-            items(uiState.properties.take(4), key = { "prop_${it.property.id}" }) { prop ->
+            items(
+                items = uiState.properties.take(4),
+                key = { "prop_${it.property.id}" },
+                contentType = { "property_row" },
+            ) { prop ->
                 OverviewPropertyRowCard(
                     summary = prop,
                     onClick = { onOpenProperty(prop.property.id) },
@@ -556,16 +567,20 @@ private fun OverviewHeaderBanner(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            val surfaceScrimBase = MaterialTheme.colorScheme.surfaceContainerLow
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0.0f to MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
-                            0.52f to MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.84f),
+                    .drawWithCache {
+                        val scrimBrush = Brush.horizontalGradient(
+                            0.0f to surfaceScrimBase.copy(alpha = 0.96f),
+                            0.52f to surfaceScrimBase.copy(alpha = 0.84f),
                             1.0f to Color.Transparent,
                         )
-                    ),
+                        onDrawBehind {
+                            drawRect(brush = scrimBrush)
+                        }
+                    },
             )
             Column(
                 modifier = Modifier
@@ -634,7 +649,7 @@ private fun MonthlyCollectionHeroCard(
     modifier: Modifier = Modifier,
 ) {
     val summary = uiState.monthlySummary
-    val animatedProgress by animateFloatAsState(
+    val animatedProgress = animateFloatAsState(
         targetValue = summary.collectionProgress,
         animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
         label = "collection_progress",
@@ -705,7 +720,7 @@ private fun MonthlyCollectionHeroCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             LinearWavyProgressIndicator(
-                progress = { animatedProgress },
+                progress = { animatedProgress.value },
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.onPrimary,
                 trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.24f),

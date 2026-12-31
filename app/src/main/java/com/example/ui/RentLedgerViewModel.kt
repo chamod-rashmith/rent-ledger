@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -116,16 +117,11 @@ class RentLedgerViewModel(
     private val analyticsRange = MutableStateFlow(AnalyticsRange.SIX_MONTHS)
     private val analyticsPropertyId = MutableStateFlow<String?>(null)
 
-    private val analyticsAndPrefs = combine(
-        analyticsRange,
-        analyticsPropertyId,
-        preferencesRepository.preferencesFlow,
-    ) { range, propertyId, prefs -> Triple(range, propertyId, prefs) }
-
     private val _events = MutableSharedFlow<LedgerUiEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<LedgerUiEvent> = _events.asSharedFlow()
 
-    private val streamState = retryTrigger.flatMapLatest {
+    // Share Firestore snapshot and preferences once so derived slices never create duplicate listeners.
+    private val sharedStreamState: StateFlow<LedgerStreamState> = retryTrigger.flatMapLatest {
         repository.observeLedgerSnapshot(userId)
             .map<LedgerSnapshot, LedgerStreamState> { LedgerStreamState.Ready(it) }
             .onStart { emit(LedgerStreamState.Loading) }
@@ -137,31 +133,128 @@ class RentLedgerViewModel(
                 val rootError = firestoreError ?: error
                 emit(LedgerStreamState.Error(rootError.message ?: "Unable to sync your rental ledger"))
             }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = LedgerStreamState.Loading,
+    )
+
+    private val sharedPreferences: StateFlow<AppPreferences> = preferencesRepository.preferencesFlow
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = AppPreferences(),
+        )
+
+    private val dueSoonWindowDaysFlow = sharedPreferences
+        .map { it.dueSoonWindowDays }
+        .distinctUntilChanged()
+
+    private val leaseExpiryWindowDaysFlow = sharedPreferences
+        .map { it.leaseExpiryWindowDays }
+        .distinctUntilChanged()
+
+    private val rentRollAndSummaryFlow = combine(
+        sharedStreamState,
+        selectedPeriod,
+        dueSoonWindowDaysFlow,
+    ) { stream, period, dueSoonDays ->
+        if (stream is LedgerStreamState.Ready) {
+            val today = LedgerDate.today()
+            val rentRollAll = RentLedgerRepository.computeRentRoll(
+                snapshot = stream.snapshot,
+                period = period,
+                today = today,
+                dueSoonWindowDays = dueSoonDays,
+            )
+            val summary = RentLedgerRepository.computeSummary(stream.snapshot, rentRollAll, period)
+            rentRollAll to summary
+        } else {
+            emptyList<RentRollEntry>() to MonthlyCollectionSummary(
+                period = period,
+                expectedCents = 0L,
+                collectedCents = 0L,
+                totalProperties = 0,
+                totalUnits = 0,
+                occupiedUnits = 0,
+                paidUnits = 0,
+                partialUnits = 0,
+                unpaidUnits = 0,
+                overdueUnits = 0,
+            )
+        }
     }
 
-    val uiState: StateFlow<RentLedgerUiState> = combine(
-        streamState,
+    private val alertsFlow = combine(
+        sharedStreamState,
+        dueSoonWindowDaysFlow,
+        leaseExpiryWindowDaysFlow,
+    ) { stream, dueSoonDays, leaseExpiryDays ->
+        if (stream is LedgerStreamState.Ready) {
+            val today = LedgerDate.today()
+            val overdue = RentLedgerRepository.computeOverdueAndDueSoonAlerts(
+                snapshot = stream.snapshot,
+                today = today,
+                dueSoonWindowDays = dueSoonDays,
+            )
+            val expiring = RentLedgerRepository.computeExpiringLeaseAlerts(
+                snapshot = stream.snapshot,
+                today = today,
+                leaseExpiryWindowDays = leaseExpiryDays,
+            )
+            overdue to expiring
+        } else {
+            emptyList<OverdueRentAlert>() to emptyList<ExpiringLeaseAlert>()
+        }
+    }
+
+    private val analyticsFlow = combine(
+        sharedStreamState,
+        selectedPeriod,
+        analyticsRange,
+        analyticsPropertyId,
+    ) { stream, period, range, propFilterId ->
+        if (stream is LedgerStreamState.Ready) {
+            RentLedgerRepository.computeFinancialAnalytics(
+                snapshot = stream.snapshot,
+                anchorPeriod = period,
+                range = range,
+                propertyIdFilter = propFilterId,
+            )
+        } else {
+            FinancialAnalyticsSummary(
+                range = range,
+                anchorPeriod = period,
+                selectedPropertyId = propFilterId,
+            )
+        }
+    }
+
+    private val viewControlsFlow = combine(
         selectedPeriod,
         selectedFilter,
         searchQuery,
-        analyticsAndPrefs,
-    ) { stream: LedgerStreamState,
-        period: YearMonthKey,
-        filter: RentRollFilter,
-        query: String,
-        controls: Triple<AnalyticsRange, String?, AppPreferences> ->
-        val (range, propFilterId, prefs) = controls
+        sharedPreferences,
+    ) { period, filter, query, prefs ->
+        ViewControls(period, filter, query, prefs)
+    }
+
+    val uiState: StateFlow<RentLedgerUiState> = combine(
+        sharedStreamState,
+        viewControlsFlow,
+        rentRollAndSummaryFlow,
+        alertsFlow,
+        analyticsFlow,
+    ) { stream, controls, rentRollPair, alertsPair, analytics ->
+        val (period, filter, query, prefs) = controls
         when (stream) {
             is LedgerStreamState.Loading -> RentLedgerUiState(
                 isLoading = true,
                 selectedPeriod = period,
                 selectedFilter = filter,
                 propertySearchQuery = query,
-                analytics = FinancialAnalyticsSummary(
-                    range = range,
-                    anchorPeriod = period,
-                    selectedPropertyId = propFilterId,
-                ),
+                analytics = analytics,
                 preferences = prefs,
             )
             is LedgerStreamState.Error -> RentLedgerUiState(
@@ -170,22 +263,12 @@ class RentLedgerViewModel(
                 selectedPeriod = period,
                 selectedFilter = filter,
                 propertySearchQuery = query,
-                analytics = FinancialAnalyticsSummary(
-                    range = range,
-                    anchorPeriod = period,
-                    selectedPropertyId = propFilterId,
-                ),
+                analytics = analytics,
                 preferences = prefs,
             )
             is LedgerStreamState.Ready -> {
-                val snapshot = stream.snapshot
-                val today = LedgerDate.today()
-                val rentRollAll = RentLedgerRepository.computeRentRoll(
-                    snapshot = snapshot,
-                    period = period,
-                    today = today,
-                    dueSoonWindowDays = prefs.dueSoonWindowDays,
-                )
+                val (rentRollAll, summary) = rentRollPair
+                val (overdueAlerts, expiringLeases) = alertsPair
                 val filteredRoll = when (filter) {
                     RentRollFilter.ALL -> rentRollAll
                     RentRollFilter.OVERDUE -> rentRollAll.filter { it.status == RentStatus.OVERDUE }
@@ -199,34 +282,17 @@ class RentLedgerViewModel(
                 }
                 val trimmedQuery = query.trim().lowercase()
                 val filteredProps = if (trimmedQuery.isEmpty()) {
-                    snapshot.properties
+                    stream.snapshot.properties
                 } else {
-                    snapshot.properties.filter { summary ->
-                        summary.property.name.lowercase().contains(trimmedQuery) ||
-                            summary.property.address.lowercase().contains(trimmedQuery) ||
-                            summary.units.any {
+                    stream.snapshot.properties.filter { summaryItem ->
+                        summaryItem.property.name.lowercase().contains(trimmedQuery) ||
+                            summaryItem.property.address.lowercase().contains(trimmedQuery) ||
+                            summaryItem.units.any {
                                 it.unit.unitLabel.lowercase().contains(trimmedQuery) ||
                                     (it.activeLease?.tenantName?.lowercase()?.contains(trimmedQuery) == true)
                             }
                     }
                 }
-                val summary = RentLedgerRepository.computeSummary(snapshot, rentRollAll, period)
-                val overdueAlerts = RentLedgerRepository.computeOverdueAndDueSoonAlerts(
-                    snapshot = snapshot,
-                    today = today,
-                    dueSoonWindowDays = prefs.dueSoonWindowDays,
-                )
-                val expiringLeases = RentLedgerRepository.computeExpiringLeaseAlerts(
-                    snapshot = snapshot,
-                    today = today,
-                    leaseExpiryWindowDays = prefs.leaseExpiryWindowDays,
-                )
-                val analytics = RentLedgerRepository.computeFinancialAnalytics(
-                    snapshot = snapshot,
-                    anchorPeriod = period,
-                    range = range,
-                    propertyIdFilter = propFilterId,
-                )
 
                 RentLedgerUiState(
                     isLoading = false,
@@ -234,7 +300,7 @@ class RentLedgerViewModel(
                     selectedPeriod = period,
                     selectedFilter = filter,
                     propertySearchQuery = query,
-                    properties = snapshot.properties,
+                    properties = stream.snapshot.properties,
                     filteredProperties = filteredProps,
                     rentRollAll = rentRollAll,
                     rentRollFiltered = filteredRoll,
@@ -250,6 +316,13 @@ class RentLedgerViewModel(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
         initialValue = RentLedgerUiState(isLoading = true),
+    )
+
+    private data class ViewControls(
+        val period: YearMonthKey,
+        val filter: RentRollFilter,
+        val query: String,
+        val prefs: AppPreferences,
     )
 
     fun retrySync() {

@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,6 +38,8 @@ import com.example.data.AppPreferences
 import com.example.data.AppPreferencesRepository
 import com.example.data.RentLedgerRepository
 import com.example.domain.CurrencyFormat
+import com.example.notifications.LedgerNotificationHelper
+import com.example.notifications.RentReminderScheduler
 import com.example.ui.RentLedgerApp
 import com.example.ui.RentLedgerViewModel
 import com.example.ui.adaptive.ProvideAdaptiveLayoutInfo
@@ -47,8 +51,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
+    private var pendingDestinationRoute by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LedgerNotificationHelper.ensureNotificationChannels(applicationContext)
+        pendingDestinationRoute = intent?.getStringExtra(LedgerNotificationHelper.EXTRA_START_DESTINATION)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Allow edge-to-edge bottom navigation bar colors to extend seamlessly to screen edge
@@ -68,6 +76,11 @@ class MainActivity : ComponentActivity() {
             val activeCurrency = appPreferences.currency
             SideEffect {
                 CurrencyFormat.activeCurrency = activeCurrency
+            }
+
+            // Keep daily WorkManager reminder schedule aligned with notification preferences
+            LaunchedEffect(appPreferences.notificationsEnabled, appPreferences.reminderHour) {
+                RentReminderScheduler.syncSchedule(appContext, appPreferences)
             }
 
             // Keep edge-to-edge system bar icon contrast in sync with in-app theme switches
@@ -93,13 +106,25 @@ class MainActivity : ComponentActivity() {
             ) {
                 ProvideAdaptiveLayoutInfo {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        RentLedgerRoot(preferencesRepository = preferencesRepository)
+                        RentLedgerRoot(
+                            preferencesRepository = preferencesRepository,
+                            pendingDestinationRoute = pendingDestinationRoute,
+                            onConsumePendingDestination = { pendingDestinationRoute = null },
+                        )
                         StatusBarProtection(
                             modifier = Modifier.align(Alignment.TopCenter),
                         )
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(LedgerNotificationHelper.EXTRA_START_DESTINATION)?.let { route ->
+            pendingDestinationRoute = route
         }
     }
 }
@@ -133,6 +158,8 @@ private fun StatusBarProtection(
 @Composable
 private fun RentLedgerRoot(
     preferencesRepository: AppPreferencesRepository,
+    pendingDestinationRoute: String?,
+    onConsumePendingDestination: () -> Unit,
 ) {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
@@ -167,6 +194,8 @@ private fun RentLedgerRoot(
                 userDisplayName = user.displayName,
                 userEmail = user.email,
                 userPhotoUrl = user.photoUrl?.toString(),
+                pendingDestinationRoute = pendingDestinationRoute,
+                onConsumePendingDestination = onConsumePendingDestination,
             )
         }
     }

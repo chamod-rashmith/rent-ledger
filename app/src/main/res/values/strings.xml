@@ -292,6 +292,39 @@
     <string name="settings_back">Back</string>
     <string name="settings_browser_unavailable">No web browser available to open this link</string>
 
+    <!-- Notifications -->
+    <string name="notification_channel_rent_name">Rent Due &amp; Overdue Alerts</string>
+    <string name="notification_channel_rent_desc">Daily summary reminders for overdue and due-soon rent payments</string>
+    <string name="notification_channel_lease_name">Expiring Lease Reminders</string>
+    <string name="notification_channel_lease_desc">Advance reminders before active tenant leases expire</string>
+    <string name="notification_test_title">RentLedger Reminders Active</string>
+    <string name="notification_test_body_fmt">Sample alert: Unit 2A rent (%1$s) is due soon. Tap to open Alerts.</string>
+    <string name="settings_section_notifications">Notifications &amp; Reminders</string>
+    <string name="settings_section_notifications_sub">Daily local alerts for overdue rent and expiring leases</string>
+    <string name="settings_notifications_master_title">Daily Reminder Notifications</string>
+    <string name="settings_notifications_master_sub">Runs once a day via WorkManager with zero battery drain</string>
+    <string name="settings_notifications_status_on">Active</string>
+    <string name="settings_notifications_status_off">Off</string>
+    <string name="settings_notifications_permission_needed">Notification permission is off in Android settings. Allow notifications to receive daily rent alerts.</string>
+    <string name="settings_notifications_open_system">Open Notification Settings</string>
+    <string name="settings_notifications_overdue_title">Overdue &amp; Due-Soon Rent</string>
+    <string name="settings_notifications_overdue_sub">Alert when unpaid rent is overdue or inside your due-soon window</string>
+    <string name="settings_notifications_leases_title">Expiring Lease Warnings</string>
+    <string name="settings_notifications_leases_sub">Alert before active tenant leases reach their end date</string>
+    <string name="settings_notifications_time_label">Daily Reminder Time</string>
+    <string name="settings_notifications_time_8">8:00 AM</string>
+    <string name="settings_notifications_time_9">9:00 AM</string>
+    <string name="settings_notifications_time_18">6:00 PM</string>
+    <string name="settings_notifications_send_test">Send Test Notification</string>
+    <string name="settings_notifications_test_sent">Test notification sent</string>
+    <string name="settings_notifications_test_blocked">Enable notification permission first to preview alerts</string>
+    <string name="settings_notifications_enabled_msg">Daily rent reminders enabled</string>
+    <string name="settings_notifications_disabled_msg">Daily rent reminders turned off</string>
+    <string name="settings_notifications_permission_denied">Notification permission denied — you can enable it anytime in Settings</string>
+    <string name="alerts_reminders_banner_title">Turn on daily rent reminders</string>
+    <string name="alerts_reminders_banner_body">Get a daily notification for overdue rent and leases ending soon.</string>
+    <string name="alerts_reminders_banner_cta">Set up</string>
+
     <!-- Content Descriptions -->
     <string name="cd_hero_banner">Architectural illustration of warm stone rental townhouses and emerald greenery</string>
     <string name="cd_empty_ledger">Illustration of an emerald rent ledger notebook and brass house key</string>

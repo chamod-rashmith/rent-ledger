@@ -129,6 +129,10 @@ fun SettingsScreen(
     onSelectDueSoonDays: (Int) -> Unit,
     onSelectLeaseExpiryDays: (Int) -> Unit,
     onSelectDefaultExportFormat: (ExportFormat) -> Unit,
+    onToggleNotificationsEnabled: (Boolean) -> Unit = {},
+    onToggleNotifyOverdueRent: (Boolean) -> Unit = {},
+    onToggleNotifyExpiringLeases: (Boolean) -> Unit = {},
+    onSelectReminderHour: (Int) -> Unit = {},
     onResetDefaults: () -> Unit,
     onShowMessage: (String) -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -247,6 +251,14 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(adaptive.gridSpacing),
                         ) {
+                            NotificationsSettingsCard(
+                                preferences = preferences,
+                                onToggleNotificationsEnabled = onToggleNotificationsEnabled,
+                                onToggleNotifyOverdueRent = onToggleNotifyOverdueRent,
+                                onToggleNotifyExpiringLeases = onToggleNotifyExpiringLeases,
+                                onSelectReminderHour = onSelectReminderHour,
+                                onShowMessage = onShowMessage,
+                            )
                             LedgerAlertsSettingsCard(
                                 defaultPaymentMethod = preferences.defaultPaymentMethod,
                                 dueSoonWindowDays = preferences.dueSoonWindowDays,
@@ -287,6 +299,18 @@ fun SettingsScreen(
                                 )
                             },
                             onOpenCustomCurrency = { showCustomCurrencySheet = true },
+                        )
+                    }
+                }
+                item(key = "notifications_card") {
+                    Box(modifier = Modifier.widthIn(max = 760.dp)) {
+                        NotificationsSettingsCard(
+                            preferences = preferences,
+                            onToggleNotificationsEnabled = onToggleNotificationsEnabled,
+                            onToggleNotifyOverdueRent = onToggleNotifyOverdueRent,
+                            onToggleNotifyExpiringLeases = onToggleNotifyExpiringLeases,
+                            onSelectReminderHour = onSelectReminderHour,
+                            onShowMessage = onShowMessage,
                         )
                     }
                 }

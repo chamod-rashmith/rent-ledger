@@ -494,6 +494,22 @@ class RentLedgerViewModel(
         viewModelScope.launch { preferencesRepository.setDefaultExportFormat(format) }
     }
 
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setNotificationsEnabled(enabled) }
+    }
+
+    fun setNotifyOverdueRent(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setNotifyOverdueRent(enabled) }
+    }
+
+    fun setNotifyExpiringLeases(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setNotifyExpiringLeases(enabled) }
+    }
+
+    fun setReminderHour(hour: Int) {
+        viewModelScope.launch { preferencesRepository.setReminderHour(hour) }
+    }
+
     fun resetSettingsToDefaults() {
         viewModelScope.launch {
             preferencesRepository.resetDefaults()

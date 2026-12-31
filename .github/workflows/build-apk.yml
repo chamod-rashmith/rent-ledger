@@ -48,6 +48,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
 
       - name: Accept Android SDK licenses
         shell: bash
@@ -57,7 +59,7 @@ jobs:
             yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
-      - name: Restore debug keystore and optional Firebase config
+      - name: Restore debug keystore and Firebase config
         shell: bash
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
@@ -82,11 +84,20 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
           fi
 
-      - name: Grant execute permission for Gradle wrapper
-        run: chmod +x gradlew
+          if [ ! -f app/google-services.json ]; then
+            echo "::error::Missing app/google-services.json. Commit app/google-services.json or add GOOGLE_SERVICES_JSON_BASE64 in GitHub Repository Secrets."
+            exit 1
+          fi
 
       - name: Assemble Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        shell: bash
+        run: |
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleDebug --stacktrace
+          else
+            gradle :app:assembleDebug --stacktrace
+          fi
 
       - name: Prepare versioned Debug APK artifact
         id: package_debug
@@ -166,6 +177,8 @@ jobs:
       - name: Set up Gradle
         if: steps.check_secrets.outputs.ready == 'true'
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
 
       - name: Accept Android SDK licenses
         if: steps.check_secrets.outputs.ready == 'true'
@@ -176,7 +189,7 @@ jobs:
             yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
           fi
 
-      - name: Decode release keystore and optional Firebase config
+      - name: Decode release keystore and Firebase config
         if: steps.check_secrets.outputs.ready == 'true'
         shell: bash
         env:
@@ -187,18 +200,25 @@ jobs:
           if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > app/google-services.json
           fi
-
-      - name: Grant execute permission for Gradle wrapper
-        if: steps.check_secrets.outputs.ready == 'true'
-        run: chmod +x gradlew
+          if [ ! -f app/google-services.json ]; then
+            echo "::error::Missing app/google-services.json. Commit app/google-services.json or add GOOGLE_SERVICES_JSON_BASE64 in GitHub Repository Secrets."
+            exit 1
+          fi
 
       - name: Assemble Signed Release APK & Play Store AAB
         if: steps.check_secrets.outputs.ready == 'true'
+        shell: bash
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+        run: |
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+          else
+            gradle :app:assembleRelease :app:bundleRelease --stacktrace
+          fi
 
       - name: Package versioned Release outputs
         if: steps.check_secrets.outputs.ready == 'true'

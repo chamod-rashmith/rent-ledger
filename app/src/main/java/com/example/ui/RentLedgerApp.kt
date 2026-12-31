@@ -196,6 +196,8 @@ fun RentLedgerApp(
     userDisplayName: String?,
     userEmail: String?,
     userPhotoUrl: String?,
+    pendingDestinationRoute: String? = null,
+    onConsumePendingDestination: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val adaptive = LocalAdaptiveLayoutInfo.current
@@ -323,6 +325,19 @@ fun RentLedgerApp(
         fabMenuExpanded = false
         navController.navigate(ROUTE_SETTINGS) {
             launchSingleTop = true
+        }
+    }
+
+    LaunchedEffect(pendingDestinationRoute) {
+        when (pendingDestinationRoute) {
+            ROUTE_ALERTS, ROUTE_RENT_ROLL, ROUTE_PROPERTIES, ROUTE_ANALYTICS, ROUTE_OVERVIEW -> {
+                navigateToTab(pendingDestinationRoute)
+                onConsumePendingDestination()
+            }
+            ROUTE_SETTINGS -> {
+                openSettingsDestination()
+                onConsumePendingDestination()
+            }
         }
     }
 
@@ -487,6 +502,7 @@ fun RentLedgerApp(
                             snackbarHostState.showSnackbar(noContactAppMsg)
                         }
                     },
+                    onOpenNotificationSettings = openSettingsDestination,
                     contentPadding = scaffoldPadding,
                 )
             }
@@ -537,6 +553,10 @@ fun RentLedgerApp(
                     onSelectDueSoonDays = viewModel::setDueSoonWindowDays,
                     onSelectLeaseExpiryDays = viewModel::setLeaseExpiryWindowDays,
                     onSelectDefaultExportFormat = viewModel::setDefaultExportFormat,
+                    onToggleNotificationsEnabled = viewModel::setNotificationsEnabled,
+                    onToggleNotifyOverdueRent = viewModel::setNotifyOverdueRent,
+                    onToggleNotifyExpiringLeases = viewModel::setNotifyExpiringLeases,
+                    onSelectReminderHour = viewModel::setReminderHour,
                     onResetDefaults = viewModel::resetSettingsToDefaults,
                     onShowMessage = { msg ->
                         scope.launch {

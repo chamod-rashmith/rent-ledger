@@ -81,22 +81,55 @@ class RentLedgerRepository(
                 observeAllLeases(userId),
                 observePayments(userId),
             ) { properties, units, leases, payments ->
-                val activeLeaseByUnitId = leases
-                    .filter { it.active }
-                    .associateBy { it.unitId }
-                val unitsByPropertyId = units.groupBy { it.propertyId }
-                val summaries = properties.map { property ->
-                    val propUnits = unitsByPropertyId[property.id].orEmpty().map { unit ->
-                        UnitWithLease(unit = unit, activeLease = activeLeaseByUnitId[unit.id])
-                    }
-                    PropertySummary(property = property, units = propUnits)
-                }
-                LedgerSnapshot(
-                    properties = summaries,
-                    allPayments = payments,
-                    allLeases = leases,
-                )
+                assembleSnapshot(properties, units, leases, payments)
             }
+        )
+    }
+
+    /**
+     * One-shot fetch used by background WorkManager reminder checks without holding open
+     * Firestore snapshot listeners. Uses Firestore offline cache seamlessly when offline.
+     */
+    suspend fun fetchLedgerSnapshotOnce(userId: String): LedgerSnapshot {
+        require(userId.isNotBlank()) { "Authenticated userId is required to read RentLedger." }
+        val properties = propertiesCollection(userId).get().await()
+            .toObjects(PropertyEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            .sortedBy { it.name.lowercase(Locale.US) }
+        val units = unitsCollection(userId).get().await()
+            .toObjects(UnitEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            .sortedBy { it.unitLabel.lowercase(Locale.US) }
+        val leases = leasesCollection(userId).get().await()
+            .toObjects(TenantLeaseEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+        val payments = paymentsCollection(userId).get().await()
+            .toObjects(RentPaymentEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            .sortedWith(
+                compareByDescending<RentPaymentEntity> { it.paidDateEpochDay }
+                    .thenByDescending { it.createdAt?.seconds ?: 0L }
+                    .thenByDescending { it.createdAt?.nanoseconds ?: 0 }
+            )
+        return assembleSnapshot(properties, units, leases, payments)
+    }
+
+    private fun assembleSnapshot(
+        properties: List<PropertyEntity>,
+        units: List<UnitEntity>,
+        leases: List<TenantLeaseEntity>,
+        payments: List<RentPaymentEntity>,
+    ): LedgerSnapshot {
+        val activeLeaseByUnitId = leases
+            .filter { it.active }
+            .associateBy { it.unitId }
+        val unitsByPropertyId = units.groupBy { it.propertyId }
+        val summaries = properties.map { property ->
+            val propUnits = unitsByPropertyId[property.id].orEmpty().map { unit ->
+                UnitWithLease(unit = unit, activeLease = activeLeaseByUnitId[unit.id])
+            }
+            PropertySummary(property = property, units = propUnits)
+        }
+        return LedgerSnapshot(
+            properties = summaries,
+            allPayments = payments,
+            allLeases = leases,
         )
     }
 

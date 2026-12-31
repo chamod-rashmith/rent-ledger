@@ -13,7 +13,10 @@
   <img src="https://img.shields.io/badge/Sync-Cloud%20%2B%20Offline%20Cache-0F5132?style=for-the-badge" alt="Cloud Sync + Offline Cache" />
 </p>
 
-**RentLedger** is a cloud-synced, offline-capable Android rent management application crafted for independent landlords. It combines a warm, paper-inspired Material 3 Expressive ledger interface with **Google Sign-In (Jetpack Credential Manager)** and **Cloud Firestore**—keeping properties, units, tenant leases, monthly rent collections, shareable payment receipts, and overdue/lease-expiry alerts synced securely across devices and isolated privately per landlord account.
+**RentLedger** is a cloud-synced, offline-capable, fully adaptive Android rent management application crafted for independent landlords. It combines a warm, paper-inspired Material 3 Expressive ledger interface with **Google Sign-In (Jetpack Credential Manager)**, **Cloud Firestore**, **Financial Analytics**, **Multi-Currency Settings**, **Formatted Ledger Exports**, and **Daily WorkManager Reminders**—keeping properties, units, tenant leases, monthly rent collections, shareable payment receipts, and overdue/lease-expiry alerts synced securely across devices and isolated privately per landlord account.
+
+> [!NOTE]
+> **Experimental Project Disclaimer:** This repository is an experimental project created primarily to explore, observe, and evaluate the Android app-building capabilities of **Google AI Studio**—including end-to-end Jetpack Compose UI generation, Material 3 Expressive design, Firebase Firestore integration, automated testing, and CI/CD workflows. While functional, it is intended for learning, demonstration, and experimentation rather than production financial bookkeeping without independent review.
 
 ---
 
@@ -26,6 +29,7 @@
 - [Zero-Trust Security Rules (`firestore.rules`)](#zero-trust-security-rules-firestorerules)
 - [Complete Setup Guide](#complete-setup-guide)
 - [Testing & Verification](#testing--verification)
+- [GitHub Actions CI/CD](#github-actions-cicd)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Privacy & Permissions](#privacy--permissions)
@@ -38,26 +42,40 @@
 ### Google Sign-In & Real-Time Cloud Sync
 - **Jetpack Credential Manager Authentication**:
   - Silent startup session restore via `GetGoogleIdOption` (`setFilterByAuthorizedAccounts(true)`, `setAutoSelectEnabled(true)`).
-  - Interactive Google Sign-In via `GetSignInWithGoogleOption` using a single credential option per `GetCredentialRequest` for responsive bottom sheets on Android 16 (API 36+).
+  - Interactive Google Sign-In via `GetSignInWithGoogleOption` using a single credential option per `GetCredentialRequest` for responsive bottom sheets on Android 16+.
   - Clean `NonCancellable` sign-out that clears Credential Manager state and signs out of Firebase Auth without listener race conditions.
 - **Multi-Device Real-Time Sync + Offline Cache**: Backed by Cloud Firestore real-time `.snapshots()` flows with Firestore's built-in offline persistence enabled, allowing landlords to record payments without signal and automatically sync when back online.
-- **Account & Cloud Sync Sheet**: Accessible from the Overview banner avatar/profile button, displaying landlord name/email, active backup counts, sync status, and a one-tap **Sign Out** button.
+- **Account & Cloud Sync Sheet**: Accessible from the Overview banner avatar/profile button, displaying landlord name/email, active backup counts, sync status, a direct **App Settings** shortcut, and a one-tap **Sign Out** button.
 
 ### Portfolio, Units & Tenant Leases
 - **Property Management**: Create, search, edit, and delete rental properties across five types (*Apartment, House, Duplex, Studio, Commercial*) with street address, notes, live occupancy counts, and expected monthly rent totals.
 - **Unit Tracking**: Manage units inside each property with monthly rent amounts, due day (`1–31`), security deposit, and **Occupied / Vacant** badges. Deleting a property or unit automatically cascades batched cleanup of child units, leases, and payments.
 - **Tenant & Lease Profiles**: Assign or edit active tenants with phone/email contacts, lease start and end dates, `6 / 12 / 24 month` quick term presets, and a **Vacate Unit** flow that archives the lease (`active = false`) while preserving historical receipts.
 
-### Monthly Rent Roll & Payment Receipts
+### Monthly Rent Roll, Payment Receipts & Report Exports
 - **Dynamic Monthly Rent Roll**: Navigate across any billing month (`< Month Year >`) with real-time computed statuses (*Paid, Partial, Overdue, Due Soon, Upcoming*) and connected status filter toggle buttons.
 - **Full & Partial Payments**: Pre-fills remaining balance, supports payment date picker, method selection (*Bank Transfer, Cash, Check, Card, Mobile Pay*), reference memo, and a **50% partial** shortcut via expressive split button menus.
 - **Immutable Numbered Receipts**: Generates sequential monthly receipt numbers (`RL-YYYYMM-XXXX`), tracks multiple partial payments within a single month, and shares formatted text receipts via Android's native Share Sheet (`ACTION_SEND`).
+- **Formatted Ledger & Analytics Exports**: Export Monthly Rent Ledgers or Financial Analytics summaries as formatted plain-text reports (`.txt`) or spreadsheets (`.csv`) via Copy, Android Share Sheet (`ACTION_SEND`), or Save to Device (Storage Access Framework `CreateDocument`) using your active currency.
 
-### Overdue Rent & Lease Expiry Alerts
+### Financial Analytics Dashboard
+- **Interactive Bar Charts**: Track **Monthly Rent Collection Trends** (expected vs. collected) and **Occupancy Rates** across **3M / 6M / 12M** windows with interactive month selection and per-property filtering.
+- **Portfolio Breakdowns**: Inspect collection rate KPIs, payment method distributions, and property-by-property performance cards.
+
+### Overdue Rent, Lease Expiry Alerts & Daily Notifications
 - **Live Alert Center**: Badged navigation tab tracking:
-  - **Overdue & Due-Soon Rent**: Unpaid or partially paid balances past their due day (including prior-month arrears) and rent due within 5 days.
-  - **Expiring Leases**: Active leases ending within 60 days, highlighting leases expiring within 30 days or already expired.
+  - **Overdue & Due-Soon Rent**: Unpaid or partially paid balances past their due day (including prior-month arrears) and rent due within your configurable notice window (`3 / 5 / 7 days`).
+  - **Expiring Leases**: Active leases ending within your configurable warning window (`30 / 60 / 90 days`), highlighting urgent leases expiring within 30 days or already expired.
 - **One-Tap Actions**: Log full/partial payments directly from an alert, extend leases atomically via **Renew Lease** (`+6 / +12 / +24 months` or custom date + optional rent adjustment in a single `WriteBatch`), or launch the native dialer (`ACTION_DIAL`) / SMS composer (`ACTION_SENDTO`) with a pre-filled reminder.
+- **Daily Local Notifications (`WorkManager`)**:
+  - Opt-in Android 13+ `POST_NOTIFICATIONS` runtime permission flow with a system-settings fallback when denied and a quick setup banner on the Alerts screen.
+  - Battery-friendly daily `PeriodicWorkRequest` (`8:00 AM`, `9:00 AM`, or `6:00 PM`) with zero exact-alarm permissions; evaluates your latest Firestore ledger (including offline cache) and posts separate **Rent Due & Overdue** and **Expiring Lease** channel digests formatted in your active currency.
+  - Tapping any notification opens RentLedger directly into the **Alerts** tab, and a **Send Test Notification** button in Settings lets you verify alerts immediately.
+
+### Settings, Theme & Multi-Currency Preferences (DataStore)
+- **Appearance**: Switch **System / Light / Dark** themes and toggle Android 12+ **Dynamic Color (Material You)** with live edge-to-edge status/navigation bar contrast updates.
+- **Built-In & Custom Currencies**: Switch instantly between 10 built-in currencies (**USD `$`**, **LKR `Rs.`**, **EUR `€`**, **GBP `£`**, **INR `₹`**, **AUD `A$`**, **CAD `C$`**, **AED**, **SGD `S$`**, **JPY `¥`**) or define your own custom currency code, symbol, and spacing with live preview across the entire app and exports.
+- **Ledger, Alerts, Legal & Version Info**: Configure default payment method, due-soon and lease-expiry notice windows, default export format, hosted Privacy Policy / Terms / Data Deletion URL slots (`LegalLinks`), Reset to Defaults, and app version footer.
 
 ---
 
@@ -65,7 +83,7 @@
 
 Built with **Compose BOM `2026.12.00`** (Material 3 `1.5.0`) using `MaterialExpressiveTheme` and `MotionScheme.expressive()`:
 
-- **Warm Stone & Deep Emerald Palette**: Light and Dark theme support (`#F6F3EC` alabaster stone canvas, `#FCFBF7` ivory paper cards, `#0F5132` deep emerald primary, `#A86418` burnished amber warnings, `#B33A32` muted terracotta overdue indicators).
+- **Warm Stone & Deep Emerald Palette**: Light, Dark, and Android 12+ Dynamic Color support (`#F6F3EC` alabaster stone canvas, `#FCFBF7` ivory paper cards, `#0F5132` deep emerald primary, `#A86418` burnished amber warnings, `#B33A32` muted terracotta overdue indicators).
 - **Locally Bundled Google Fonts (`res/font/`)**:
   - **Fraunces** for editorial display headers and screen titles
   - **Plus Jakarta Sans** for clean UI body copy and labels
@@ -73,47 +91,52 @@ Built with **Compose BOM `2026.12.00`** (Material 3 `1.5.0`) using `MaterialExpr
 - **Expressive M3 Components**:
   - `LinearWavyProgressIndicator` for animated monthly collection progress
   - `ContainedLoadingIndicator` for morphing loading transitions
-  - Connected `ToggleButton` groups (`ButtonGroupDefaults`) for status filters, property types, payment methods, and lease presets
+  - Connected `ToggleButton` groups (`ButtonGroupDefaults`) for status filters, property types, payment methods, reminder times, and lease presets
   - `SplitButtonLayout` for primary payment logging paired with quick secondary actions
   - `HorizontalFloatingToolbar` (scroll-responsive) on Property Detail
   - `FloatingActionButtonMenu` + `ToggleFloatingActionButton` on Overview
   - Shape-morphing `ButtonDefaults.shapes()` and `IconButtonDefaults.shapes()`
-- **Adaptive & Edge-to-Edge**: Mandatory `enableEdgeToEdge()`, safe-area `WindowInsets`, `48.dp` minimum touch targets, custom adaptive launcher icon, and responsive `NavigationBar` (phones) / `NavigationRail` (tablets & foldables).
+- **Fully Adaptive & Edge-to-Edge**: Mandatory `enableEdgeToEdge()`, safe-area `WindowInsets`, `48.dp` minimum touch targets, custom adaptive launcher icon, and canonical multi-form-factor layouts:
+  - **Compact (Phones)**: Bottom `NavigationBar` + stacked single-column cards
+  - **Medium (Foldables / Small Tablets)**: Side `NavigationRail` + 2-column grids
+  - **Expanded / Large (Tablets / Desktop)**: Side `NavigationRail` or scrollable `PermanentDrawerSheet` + **List-Detail** Properties view + **2-column Bento** Overview, Analytics & Settings layouts.
 
 ---
 
 ## Architecture
 
-RentLedger follows **MVVM (Model–View–ViewModel)** with **Unidirectional Data Flow (UDF)**, the **Repository Pattern**, and **auth-gated multi-account ViewModel scoping**.
+RentLedger follows **MVVM (Model–View–ViewModel)** with **Unidirectional Data Flow (UDF)**, the **Repository Pattern** (behind a testable `RentLedgerDataSource` interface), and **auth-gated multi-account ViewModel scoping**.
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                    Auth-Gated Jetpack Compose UI Layer                  │
-│  RentLedgerRoot (FirebaseAuth.AuthStateListener)                        │
-│  ├── currentUser == null ──▶ AuthScreen (Credential Manager Sign-In)    │
-│  └── currentUser != null ──▶ key(uid) { RentLedgerApp }                 │
-│      • NavigationBar / NavigationRail + NavHost                         │
-│      • Overview • Properties & Detail • Rent Roll • Alerts              │
-│      • AccountSheet • Property/Unit/Lease/Payment/Receipt Modals        │
+│  MainActivity (Edge-to-Edge • Notification Channels • Deep-Link Intent) │
+│  └── RentLedgerRoot (FirebaseAuth.AuthStateListener)                    │
+│      ├── currentUser == null ──▶ AuthScreen (Credential Manager)        │
+│      └── currentUser != null ──▶ key(uid) { RentLedgerApp }             │
+│          • NavigationBar / NavigationRail / PermanentDrawerSheet        │
+│          • Overview • Properties & Detail • Rent Roll • Analytics       │
+│          • Alerts • Settings • Account / Export / CRUD Modal Sheets     │
 └───────────────────────────────────┬─────────────────────────────────────┘
                                     │ collects StateFlow / dispatches intents
 ┌───────────────────────────────────▼─────────────────────────────────────┐
 │                          Presentation Layer                             │
 │  RentLedgerViewModel (keyed per Firebase UID via ViewModelFactory)      │
 │  • Two-tier Flow error unwrapping (FirebaseFirestoreException + Retry)  │
-│  • Combines 4 real-time Firestore streams + month/filter/search         │
+│  • Combines Firestore streams + DataStore preferences + filters         │
 │  • Handles Result<T> mutations and emits Snackbar/Receipt SharedFlow    │
-└───────────────────────────────────┬─────────────────────────────────────┘
-                                    │ Flow<LedgerSnapshot> & Result<T>
-┌───────────────────────────────────▼─────────────────────────────────────┐
-│                          Data & Domain Layer                            │
-│  RentLedgerRepository  ───▶  Cloud Firestore (Named Database Instance)  │
-│  • Initialized strictly via R.string.firestore_database_id              │
-│  • Real-time snapshots() with ServerTimestampBehavior.ESTIMATE          │
-│  • Atomic WriteBatch cascades, lease swaps, and renewal updates         │
-│  • Structured JSON FirestoreErrorHandler logging on all failures        │
-│  • Pure-Kotlin LedgerDate (API 24+) & integer-cent CurrencyFormat       │
-└─────────────────────────────────────────────────────────────────────────┘
+└───────────────────┬───────────────────────────────────────┬─────────────┘
+                    │ RentLedgerDataSource                  │ Flow<AppPreferences>
+┌───────────────────▼────────────────────┐  ┌───────────────▼─────────────┐
+│        Cloud Data & Domain Layer       │  │   Local Preferences & Jobs  │
+│  RentLedgerRepository ──▶ Firestore    │  │  AppPreferencesRepository   │
+│  • Named DB (firestore_database_id)    │  │  • Jetpack DataStore (theme,│
+│  • Real-time snapshots() + one-shot    │  │    currency, alerts, notif) │
+│    fetchLedgerSnapshotOnce()           │  │  RentReminderScheduler /    │
+│  • Atomic WriteBatch cascades & swaps  │  │  RentReminderWorker         │
+│  • LedgerDate, CurrencyFormat &        │  │  • Daily WorkManager digest │
+│    LedgerReportFormatter (.txt / .csv) │  │    & tap-to-Alerts routing  │
+└────────────────────────────────────────┘  └─────────────────────────────┘
 ```
 
 ### Reliability & Crash-Safety Patterns
@@ -338,8 +361,8 @@ Open the project in Android Studio and run on a physical device or emulator with
 
 ## Testing & Verification
 
-### 1. JVM Domain Unit Tests
-Verifies Gregorian date math (`LedgerDate`), integer-cent parsing (`CurrencyFormat`), monthly rent roll status classification (`OVERDUE`, `PARTIAL`, `PAID`), and 60-day / 30-day urgent lease expiry alerts:
+### 1. Local JVM Unit, Integration & Robolectric Compose UI Tests (40 Tests)
+Runs the entire local test suite—covering domain math (`LedgerDate`, `CurrencyFormat`, rent roll, alerts, analytics, `.txt`/`.csv` exports, adaptive breakpoints), real Jetpack DataStore preference persistence, `RentLedgerViewModel` CRUD/error-recovery integration, notification digests/channels/WorkManager scheduling, all screens & modal sheets, and full End-to-End Critical User Journeys (CUJs):
 
 ```bash
 ./gradlew :app:testDebugUnitTest
@@ -371,21 +394,21 @@ firebase emulators:exec --only firestore --project demo-no-project "node --test 
 
 ## GitHub Actions CI/CD
 
-Two automated workflows are configured under `.github/workflows/`:
+Two automated workflows are configured under `.github/workflows/` (with automatic Gradle `9.3.1` fallback if `gradle-wrapper.jar` is absent):
 
 | Workflow | File | Triggers | What It Does |
 |---|---|---|---|
-| **Android CI - Tests** | `.github/workflows/ci-tests.yml` | Push & PRs to `main`/`master`/`develop`, manual dispatch | Runs all 35 local JVM Unit, DataStore/ViewModel Integration, and Robolectric Compose UI tests (`:app:testDebugUnitTest`), publishes a Markdown summary table, and uploads HTML + JUnit XML test reports. |
+| **Android CI - Tests** | `.github/workflows/ci-tests.yml` | Push & PRs to `main`/`master`/`develop`, manual dispatch | Runs all 40 local JVM Unit, DataStore/ViewModel Integration, Notification, and Robolectric Compose UI tests (`:app:testDebugUnitTest`), publishes a Markdown summary table, and uploads HTML + JUnit XML test reports. |
 | **Android CI - Build APK** | `.github/workflows/build-apk.yml` | Push to `main`/`master`, version tags (`v*.*.*`), manual dispatch (`debug` / `release` / `both`) | Builds the Debug APK (`:app:assembleDebug`) out of the box with SHA-256 checksum and uploads it as a downloadable artifact. When signing secrets are set, also builds signed Release APK + Play Store AAB and attaches artifacts to GitHub Releases on `v*` tags. |
 
 ### Optional GitHub Repository Secrets (for Signed Release APK/AAB)
 
-Debug APK builds and Tests run with **zero extra secrets** (`debug.keystore.base64` is decoded automatically). To enable signed Release APK & AAB builds, add these secrets under **Settings → Secrets and variables → Actions**:
+Debug APK builds and Tests run with **zero extra secrets** when `app/google-services.json` is in the repository (`debug.keystore.base64` is decoded automatically). To enable signed Release APK & AAB builds, add these secrets under **Settings → Secrets and variables → Actions**:
 
 - `RELEASE_KEYSTORE_BASE64`: Base64-encoded upload keystore (`.jks`) containing key alias `upload` (`base64 -w 0 my-upload-key.jks`).
 - `STORE_PASSWORD`: Keystore password.
 - `KEY_PASSWORD`: Key password for the `upload` alias.
-- `GOOGLE_SERVICES_JSON_BASE64` *(optional)*: Only needed if you remove `app/google-services.json` from Git tracking.
+- `GOOGLE_SERVICES_JSON_BASE64` *(optional)*: Only needed if `app/google-services.json` is excluded from Git tracking.
 
 ---
 
@@ -396,60 +419,84 @@ Debug APK builds and Tests run with **zero extra secrets** (`debug.keystore.base
 - **SDK Targets**: `minSdk = 24`, `compileSdk = 37`, `targetSdk = 37`
 - **UI**: Jetpack Compose BOM `2026.12.00`, Material 3 `1.5.0` (Expressive), Navigation Compose `2.8.9`, Coil `2.7.0`
 - **Cloud & Auth**: Firebase BoM `35.1.0` (`firebase-firestore`, `firebase-auth`), Jetpack Credentials `1.5.0` (`credentials`, `credentials-play-services-auth`), Google Identity `1.1.1` (`googleid`)
+- **Local Preferences & Background Jobs**: Jetpack DataStore Preferences `1.1.7`, Jetpack WorkManager `2.12.0`
 - **Async & Lifecycle**: Kotlin Coroutines `1.10.2`, Lifecycle ViewModel & Runtime Compose `2.8.7`
-- **Testing**: JUnit 4, Kotlin Coroutines Test, Robolectric `4.16.1`, `@firebase/rules-unit-testing` (`node:test`)
+- **Testing**: JUnit 4, Kotlin Coroutines Test, Robolectric `4.16.1`, Jetpack Compose UI Test, `@firebase/rules-unit-testing` (`node:test`)
 
 ---
 
 ## Project Structure
 
 ```text
-├── firebase-blueprint.json          # Firestore schema intermediate representation
-├── firebase.json                    # Single-database Firestore rules & emulator config (port 8085)
-├── firestore.rules                  # Zero-Trust per-user Firestore security rules
-├── firestore.test.js                # Local Firestore emulator security rules test suite
+├── .github/workflows/
+│   ├── ci-tests.yml                         # Automated JVM & Robolectric test suite CI
+│   └── build-apk.yml                        # Automated Debug/Release APK & GitHub Release CD
+├── firebase-blueprint.json                  # Firestore schema intermediate representation
+├── firebase.json                            # Single-database Firestore rules & emulator config (port 8085)
+├── firestore.rules                          # Zero-Trust per-user Firestore security rules
+├── firestore.test.js                        # Local Firestore emulator security rules test suite
 └── app/src/
     ├── main/
-    │   ├── AndroidManifest.xml      # INTERNET permission & launcher activity
+    │   ├── AndroidManifest.xml              # INTERNET & POST_NOTIFICATIONS permissions, singleTop MainActivity
     │   ├── res/
-    │   │   ├── font/                # Fraunces, Plus Jakarta Sans & JetBrains Mono (.ttf)
-    │   │   ├── drawable/            # Editorial ledger illustrations & adaptive icon foreground
+    │   │   ├── font/                        # Fraunces, Plus Jakarta Sans & JetBrains Mono (.ttf)
+    │   │   ├── drawable/                    # Editorial illustrations, adaptive icon & ic_notification_ledger.xml
     │   │   └── values/
-    │   │       ├── strings.xml      # User-facing copy & accessibility descriptions
+    │   │       ├── strings.xml              # User-facing copy, notifications & accessibility descriptions
     │   │       └── firebase_applet_config.xml # Named Firestore database ID
     │   └── java/com/example/
-    │       ├── MainActivity.kt              # Edge-to-edge activity & FirebaseAuth root gate
+    │       ├── MainActivity.kt              # Edge-to-edge, theme/currency sync, WorkManager & deep-link routing
     │       ├── auth/
     │       │   └── AuthManager.kt           # Credential Manager Google Sign-In & NonCancellable sign-out
     │       ├── data/
+    │       │   ├── AppPreferencesRepository.kt # DataStore preferences (theme, currency, alerts, notifications)
     │       │   ├── Entities.kt              # Firestore @Keep/@IgnoreExtraProperties models
     │       │   ├── FirestoreErrorHandler.kt # Structured JSON error logger for Firestore operations
-    │       │   └── RentLedgerRepository.kt  # Real-time Firestore flows, batched writes & calculators
+    │       │   ├── RentLedgerDataSource.kt  # Testable data-source contract for repository & fakes
+    │       │   └── RentLedgerRepository.kt  # Real-time Firestore flows, one-shot fetch, batches & calculators
     │       ├── domain/
-    │       │   ├── CurrencyFormat.kt        # Locale-aware integer-cent formatting & parsing
+    │       │   ├── AnalyticsModels.kt       # Financial analytics trend & occupancy models
+    │       │   ├── CurrencyFormat.kt        # Multi-currency & custom currency formatting/parsing
     │       │   ├── LedgerDate.kt            # API-24-safe Gregorian date & YearMonthKey math
+    │       │   ├── LedgerReportFormatter.kt # Formatted .txt and .csv ledger & analytics exporters
     │       │   └── RentModels.kt            # Domain models, enums & ReceiptTextFormatter
+    │       ├── notifications/
+    │       │   ├── LedgerNotificationHelper.kt # Notification channels, permission checks, digests & deep links
+    │       │   └── RentReminderWorker.kt    # Daily WorkManager CoroutineWorker & schedule helper
     │       └── ui/
     │           ├── RentLedgerApp.kt         # Adaptive NavHost shell, FAB menu & modal coordinator
     │           ├── RentLedgerViewModel.kt   # Per-UID MVVM StateFlow / SharedFlow state holder
+    │           ├── adaptive/
+    │           │   └── AdaptiveLayout.kt    # Window size classes, nav types & Bento/List-Detail rules
     │           ├── components/
-    │           │   ├── AccountSheet.kt      # Landlord Google profile, cloud sync status & sign-out
+    │           │   ├── AccountSheet.kt      # Landlord profile, sync status, Settings shortcut & sign-out
+    │           │   ├── ExportReportSheet.kt # Formatted .txt/.csv report preview, copy, share & SAF save
     │           │   ├── LedgerComponents.kt  # Reusable cards, status pills, loaders & native intents
     │           │   ├── PropertyUnitSheets.kt# Property, Unit & Tenant/Lease modal sheets + date picker
     │           │   └── PaymentLeaseSheets.kt# Payment, Lease Renewal, Receipt dialog & confirmations
     │           ├── screens/
     │           │   ├── AuthScreen.kt        # Material 3 Expressive Google Sign-In screen
-    │           │   ├── OverviewScreen.kt    # Dashboard hero banner, account button & wavy progress bar
-    │           │   ├── PropertiesScreen.kt  # Searchable property portfolio list
+    │           │   ├── OverviewScreen.kt    # Adaptive dashboard hero banner, account button & wavy progress
+    │           │   ├── PropertiesScreen.kt  # Searchable property portfolio & tablet list-detail view
     │           │   ├── PropertyDetailScreen.kt # Property overview, unit/lease cards & floating toolbar
     │           │   ├── RentRollScreen.kt    # Monthly rent ledger, connected filters & split actions
-    │           │   └── AlertsScreen.kt      # Overdue rent & 60-day lease expiry alert center
+    │           │   ├── AnalyticsScreen.kt   # Financial collection & occupancy bar charts dashboard
+    │           │   ├── AlertsScreen.kt      # Overdue rent, lease expiry alerts & reminder setup banner
+    │           │   ├── SettingsScreen.kt    # Adaptive Bento settings (theme, currency, alerts, legal, version)
+    │           │   └── NotificationSettingsCard.kt # M3E daily reminders toggle, permission flow & test button
     │           └── theme/
     │               ├── Color.kt             # Warm Stone & Deep Emerald light/dark color tokens
-    │               ├── Theme.kt             # MaterialExpressiveTheme & expressive shapes
+    │               ├── Theme.kt             # MaterialExpressiveTheme, dynamic color & expressive shapes
     │               └── Type.kt              # Fraunces, Plus Jakarta Sans & tabular JetBrains Mono
     └── test/java/com/example/
-        └── RentLedgerDomainTest.kt          # JVM domain & alert unit tests
+        ├── testutil/                        # FakeRentLedgerDataSource, TestFixtures & MainDispatcherRule
+        ├── RentLedgerDomainTest.kt          # Unit tests for dates, currency, alerts, analytics & exports
+        ├── AppPreferencesIntegrationTest.kt # Real Jetpack DataStore integration tests
+        ├── RentLedgerViewModelIntegrationTest.kt # ViewModel CRUD, preference & sync-retry integration tests
+        ├── RentLedgerNotificationsTest.kt   # Notification digest, scheduler, channels & Settings UI tests
+        ├── SettingsScreenUiTest.kt          # Settings screen & custom currency Compose UI tests
+        ├── ScreensAndSheetsUiTest.kt        # All core screens & modal sheets Compose UI tests
+        └── RentLedgerEndToEndCujTest.kt     # Full-app end-to-end CUJ & adaptive layout Robolectric tests
 ```
 
 ---
@@ -458,7 +505,10 @@ Debug APK builds and Tests run with **zero extra secrets** (`debug.keystore.base
 
 - **Zero-Trust Multi-Tenant Isolation**: Every landlord's properties, units, tenant contacts, and payment receipts are scoped under `/users/{uid}/...` with server-enforced Firestore rules rejecting unauthenticated and cross-account requests.
 - **No Anonymous or Weak Auth Fallbacks**: Sign-in uses verified Google Identity tokens exclusively via Jetpack Credential Manager.
-- **Least-Privilege Permissions**: Declares only `android.permission.INTERNET` for Firebase Authentication and Cloud Firestore sync. Receipt sharing (`ACTION_SEND`), calling tenants (`ACTION_DIAL`), and messaging tenants (`ACTION_SENDTO`) delegate to standard Android system intents with zero runtime permission prompts.
+- **Least-Privilege Permissions**:
+  - `android.permission.INTERNET` for Firebase Authentication and Cloud Firestore sync.
+  - `android.permission.POST_NOTIFICATIONS` *(optional, opt-in at runtime on Android 13+)* exclusively when the landlord enables Daily Reminder Notifications in Settings. Daily scheduling uses battery-friendly Jetpack `WorkManager` with **no** `SCHEDULE_EXACT_ALARM`, background location, or broad storage permissions.
+  - Exporting reports (`CreateDocument`), sharing receipts (`ACTION_SEND`), calling tenants (`ACTION_DIAL`), and messaging tenants (`ACTION_SENDTO`) delegate to standard zero-permission Android system intents.
 
 ---
 

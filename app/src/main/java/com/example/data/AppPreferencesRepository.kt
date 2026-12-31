@@ -38,10 +38,16 @@ data class AppPreferences(
     val dueSoonWindowDays: Int = RentLedgerRepository.DUE_SOON_WINDOW_DAYS,
     val leaseExpiryWindowDays: Int = RentLedgerRepository.LEASE_EXPIRY_WINDOW_DAYS,
     val defaultExportFormat: ExportFormat = ExportFormat.FORMATTED_SUMMARY,
+    val notificationsEnabled: Boolean = false,
+    val notifyOverdueRent: Boolean = true,
+    val notifyExpiringLeases: Boolean = true,
+    val reminderHour: Int = DEFAULT_REMINDER_HOUR,
 ) {
     companion object {
         val DUE_SOON_OPTIONS = listOf(3, 5, 7)
         val LEASE_EXPIRY_OPTIONS = listOf(30, 60, 90)
+        val REMINDER_HOUR_OPTIONS = listOf(8, 9, 18)
+        const val DEFAULT_REMINDER_HOUR = 9
     }
 }
 
@@ -92,6 +98,8 @@ class AppPreferencesRepository(
                 isCustom = prefs[KEY_CURRENCY_IS_CUSTOM] ?: false,
             )
 
+            val reminderHour = prefs[KEY_REMINDER_HOUR] ?: AppPreferences.DEFAULT_REMINDER_HOUR
+
             AppPreferences(
                 themeMode = ThemeMode.fromStored(prefs[KEY_THEME_MODE]),
                 useDynamicColor = prefs[KEY_USE_DYNAMIC_COLOR] ?: false,
@@ -108,6 +116,14 @@ class AppPreferencesRepository(
                     RentLedgerRepository.LEASE_EXPIRY_WINDOW_DAYS
                 },
                 defaultExportFormat = exportFormat,
+                notificationsEnabled = prefs[KEY_NOTIFICATIONS_ENABLED] ?: false,
+                notifyOverdueRent = prefs[KEY_NOTIFY_OVERDUE_RENT] ?: true,
+                notifyExpiringLeases = prefs[KEY_NOTIFY_EXPIRING_LEASES] ?: true,
+                reminderHour = if (reminderHour in AppPreferences.REMINDER_HOUR_OPTIONS) {
+                    reminderHour
+                } else {
+                    AppPreferences.DEFAULT_REMINDER_HOUR
+                },
             )
         }
 
@@ -154,6 +170,27 @@ class AppPreferencesRepository(
         dataStore.edit { it[KEY_DEFAULT_EXPORT_FORMAT] = format.name }
     }
 
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setNotifyOverdueRent(enabled: Boolean) {
+        dataStore.edit { it[KEY_NOTIFY_OVERDUE_RENT] = enabled }
+    }
+
+    suspend fun setNotifyExpiringLeases(enabled: Boolean) {
+        dataStore.edit { it[KEY_NOTIFY_EXPIRING_LEASES] = enabled }
+    }
+
+    suspend fun setReminderHour(hour: Int) {
+        val valid = if (hour in AppPreferences.REMINDER_HOUR_OPTIONS) {
+            hour
+        } else {
+            AppPreferences.DEFAULT_REMINDER_HOUR
+        }
+        dataStore.edit { it[KEY_REMINDER_HOUR] = valid }
+    }
+
     suspend fun resetDefaults() {
         dataStore.edit { it.clear() }
     }
@@ -169,5 +206,9 @@ class AppPreferencesRepository(
         private val KEY_DUE_SOON_DAYS = intPreferencesKey("due_soon_window_days")
         private val KEY_LEASE_EXPIRY_DAYS = intPreferencesKey("lease_expiry_window_days")
         private val KEY_DEFAULT_EXPORT_FORMAT = stringPreferencesKey("default_export_format")
+        private val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        private val KEY_NOTIFY_OVERDUE_RENT = booleanPreferencesKey("notify_overdue_rent")
+        private val KEY_NOTIFY_EXPIRING_LEASES = booleanPreferencesKey("notify_expiring_leases")
+        private val KEY_REMINDER_HOUR = intPreferencesKey("reminder_hour")
     }
 }

@@ -107,36 +107,44 @@ Built with **Compose BOM `2026.12.00`** (Material 3 `1.5.0`) using `MaterialExpr
 
 RentLedger follows **MVVM (Model–View–ViewModel)** with **Unidirectional Data Flow (UDF)**, the **Repository Pattern** (behind a testable `RentLedgerDataSource` interface), and **auth-gated multi-account ViewModel scoping**.
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    Auth-Gated Jetpack Compose UI Layer                  │
-│  MainActivity (Edge-to-Edge • Notification Channels • Deep-Link Intent) │
-│  └── RentLedgerRoot (FirebaseAuth.AuthStateListener)                    │
-│      ├── currentUser == null ──▶ AuthScreen (Credential Manager)        │
-│      └── currentUser != null ──▶ key(uid) { RentLedgerApp }             │
-│          • NavigationBar / NavigationRail / PermanentDrawerSheet        │
-│          • Overview • Properties & Detail • Rent Roll • Analytics       │
-│          • Alerts • Settings • Account / Export / CRUD Modal Sheets     │
-└───────────────────────────────────┬─────────────────────────────────────┘
-                                    │ collects StateFlow / dispatches intents
-┌───────────────────────────────────▼─────────────────────────────────────┐
-│                          Presentation Layer                             │
-│  RentLedgerViewModel (keyed per Firebase UID via ViewModelFactory)      │
-│  • Two-tier Flow error unwrapping (FirebaseFirestoreException + Retry)  │
-│  • Combines Firestore streams + DataStore preferences + filters         │
-│  • Handles Result<T> mutations and emits Snackbar/Receipt SharedFlow    │
-└───────────────────┬───────────────────────────────────────┬─────────────┘
-                    │ RentLedgerDataSource                  │ Flow<AppPreferences>
-┌───────────────────▼────────────────────┐  ┌───────────────▼─────────────┐
-│        Cloud Data & Domain Layer       │  │   Local Preferences & Jobs  │
-│  RentLedgerRepository ──▶ Firestore    │  │  AppPreferencesRepository   │
-│  • Named DB (firestore_database_id)    │  │  • Jetpack DataStore (theme,│
-│  • Real-time snapshots() + one-shot    │  │    currency, alerts, notif) │
-│    fetchLedgerSnapshotOnce()           │  │  RentReminderScheduler /    │
-│  • Atomic WriteBatch cascades & swaps  │  │  RentReminderWorker         │
-│  • LedgerDate, CurrencyFormat &        │  │  • Daily WorkManager digest │
-│    LedgerReportFormatter (.txt / .csv) │  │    & tap-to-Alerts routing  │
-└────────────────────────────────────────┘  └─────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph UI["Auth-Gated Jetpack Compose UI Layer"]
+        direction TB
+        MA["MainActivity<br/>Edge-to-Edge • Notification Channels • Deep-Link Intent"]
+        ROOT["RentLedgerRoot<br/>FirebaseAuth.AuthStateListener"]
+        AUTH["AuthScreen<br/>Google Sign-In via Credential Manager"]
+        APP["RentLedgerApp — key(uid)<br/>NavigationBar / NavigationRail / PermanentDrawerSheet<br/>Overview • Properties • Rent Roll • Analytics • Alerts • Settings"]
+
+        MA --> ROOT
+        ROOT -->|"currentUser == null"| AUTH
+        ROOT -->|"currentUser != null"| APP
+    end
+
+    subgraph VM["Presentation Layer"]
+        RLVM["RentLedgerViewModel — per Firebase UID<br/>Two-Tier Flow Error Unwrapping & Retry<br/>Combines Firestore Streams + DataStore + Filters<br/>Result&lt;T&gt; Mutations • Snackbar & Receipt SharedFlow"]
+    end
+
+    subgraph DATA["Cloud Data & Domain Layer"]
+        REPO["RentLedgerRepository (RentLedgerDataSource)<br/>Named Cloud Firestore DB • Real-Time snapshots()<br/>One-Shot Fetch • Atomic WriteBatch Cascades"]
+        DOMAIN["Domain & Formatters<br/>LedgerDate • CurrencyFormat • Analytics<br/>LedgerReportFormatter (.txt / .csv)"]
+        FS[("Cloud Firestore<br/>+ Offline Persistence")]
+
+        REPO <--> FS
+        REPO --- DOMAIN
+    end
+
+    subgraph LOCAL["Local Preferences & Background Jobs"]
+        DS["AppPreferencesRepository<br/>Jetpack DataStore (Theme, Currency, Alerts, Reminders)"]
+        WM["RentReminderScheduler & RentReminderWorker<br/>Daily WorkManager Digest & Tap-to-Alerts Deep Link"]
+
+        WM --> DS
+        WM -->|"fetchLedgerSnapshotOnce()"| REPO
+    end
+
+    APP <-->|"StateFlow / UI Intents"| RLVM
+    RLVM -->|"RentLedgerDataSource"| REPO
+    RLVM <-->|"Flow&lt;AppPreferences&gt;"| DS
 ```
 
 ### Reliability & Crash-Safety Patterns
